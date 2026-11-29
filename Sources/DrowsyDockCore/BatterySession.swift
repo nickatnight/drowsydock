@@ -6,7 +6,7 @@ public struct BatterySession: Sendable, Equatable {
 
   private var real: DrowsinessTracker?
   private var simulated: DrowsinessTracker?
-  private let thresholds: Thresholds
+  private var thresholds: Thresholds
 
   /// Creates a session showing the real battery.
   public init(realReading: BatteryReading?, thresholds: Thresholds = .default) {
@@ -70,6 +70,16 @@ public struct BatterySession: Sendable, Equatable {
         with: BatteryReading(clampingPercentage: percentage, powerState: .charging)
       )
     }
+  }
+
+  /// Replaces the thresholds of both trackers and of every tracker built later, for a resync, a
+  /// simulated level or a battery that appears. See `DrowsinessTracker.setThresholds(_:)`.
+  ///
+  /// - Parameter thresholds: The thresholds from Settings.
+  public mutating func setThresholds(_ thresholds: Thresholds) {
+    self.thresholds = thresholds
+    real?.setThresholds(thresholds)
+    simulated?.setThresholds(thresholds)
   }
 
   /// Ends the shown tracker's wake-up. See `DrowsinessTracker.finishWaking()`.

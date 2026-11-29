@@ -12,7 +12,7 @@
   <p><img src="docs/readme/banner.svg" width="900" alt="Animated illustration: DrowsyDock's apricot cat sits at the right end of a Dock, next to a battery gauge with marks at 10, 20, 30 and 50. The battery drains from 80% to 40%, 25%, 15% and 5%, and the cat goes from awake to drowsy, yawning, nodding off and asleep while the menu's status line follows. As the cat falls asleep, a grey veil covers the Dock and a wave runs along it: each icon dims and puffs a 'z'. Then a charger plugs in, the battery turns green, the cat wakes with a stretch and sparkles, and the battery charges back to 80%."></p>
 </div>
 
-**Status:** The cat, Dock tracking and the overlay work. Settings come next. The release script is ready, and signed, notarized downloads start once Emgee Labs LLC's Developer ID is set up. Until then you build it yourself, and builds are ad-hoc signed.
+**Status:** The cat, Dock tracking, the overlay and Settings work. The release script is ready, and signed, notarized downloads start once Emgee Labs LLC's Developer ID is set up. Until then you build it yourself, and builds are ad-hoc signed.
 
 ## Requirements
 
@@ -65,15 +65,22 @@ While the Mac runs on battery, the cat follows the percentage:
 
 - The battery line, for example `63% · Discharging · Drowsy`, with `· Low Power` added while Low Power Mode is on.
 - **Grant Accessibility…**, or **Accessibility: Granted** once it is.
+- **Settings…** (⌘,): see below.
 - **Debug ▸ Simulate battery**: Real, 80%, 40%, 25%, 15%, 5%, Charging or No battery, to see every state without draining the battery.
 - **Debug ▸ Log Dock geometry**: writes the Dock's frames and the cat's perch to the log.
 - **Quit DrowsyDock** (⌘Q).
 
+## Settings
+
+- **Battery levels**: the four percentages in the table above. Each must be lower than the one above it, and Save stays greyed out until they are. A saved change applies at once, even if that makes the cat less sleepy. **Reset to Defaults** puts back 50, 30, 20 and 10%.
+- **Show the cat**: off hides the cat, the veil and the wave.
+- **Nod off the whole Dock as the cat falls asleep**: the wave above.
+
 ## Your data
 
-DrowsyDock keeps no settings and writes no files in normal use. macOS keeps the Accessibility grant.
+DrowsyDock keeps its settings in `~/Library/Preferences/app.drowsydock.DrowsyDock.plist`, through macOS's user defaults. It writes no other files in normal use. macOS keeps the Accessibility grant.
 
-- It logs to the unified log under the subsystem `app.drowsydock.DrowsyDock`: the battery line when it changes, when the Mac wakes from sleep, the Accessibility grant, the Dock's frames, when the overlay shows or hides, when the wave plays, and errors. Reading it with `log stream` needs an administrator account.
+- It logs to the unified log under the subsystem `app.drowsydock.DrowsyDock`: the battery line when it changes, when the Mac wakes from sleep, the Accessibility grant, the Dock's frames, when the overlay shows or hides, when the wave plays, each settings change, and errors. Reading it with `log stream` needs an administrator account.
 - Launched with `--qa-log`, it also appends every log line to `~/Library/Logs/DrowsyDock/qa.log`. Only your account can read the file, and it starts over rather than grow past 1 MiB. Delete it whenever you like.
 
 ## Development

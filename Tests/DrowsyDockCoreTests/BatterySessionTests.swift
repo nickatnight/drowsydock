@@ -266,6 +266,54 @@ final class BatterySessionTests: XCTestCase {
     XCTAssertEqual(session.tracker?.phase, .discharging(.asleep))
   }
 
+  // MARK: - Threshold changes from Settings
+
+  // A trusted literal: strictly descending, inside 1...99.
+  private let higher = Thresholds(
+    drowsyBelow: 60, yawningBelow: 50, noddingOffBelow: 40, asleepBelow: 30)!
+
+  func testNewThresholdsRederiveTheShownState() {
+    var session = BatterySession(realReading: onBattery(55))
+
+    session.setThresholds(higher)
+
+    XCTAssertEqual(session.tracker?.phase, .discharging(.drowsy))
+  }
+
+  func testNewThresholdsReachTheRealBatteryWhileSimulating() {
+    var session = BatterySession(realReading: onBattery(55))
+    session.simulate(.discharging(percentage: 45))
+
+    session.setThresholds(higher)
+    let simulated = session.tracker?.phase
+    session.simulate(.real)
+
+    XCTAssertEqual(simulated, .discharging(.yawning))
+    XCTAssertEqual(session.tracker?.phase, .discharging(.drowsy))
+  }
+
+  func testNewThresholdsReachLaterSimulatedLevelsAndResyncs() {
+    var session = BatterySession(realReading: onBattery(80))
+    session.setThresholds(higher)
+
+    session.simulate(.discharging(percentage: 35))
+    let simulated = session.tracker?.phase
+    session.simulate(.real)
+    session.resync(onBattery(45))
+
+    XCTAssertEqual(simulated, .discharging(.noddingOff))
+    XCTAssertEqual(session.tracker?.phase, .discharging(.yawning))
+  }
+
+  func testNewThresholdsReachABatteryThatAppearsLater() {
+    var session = BatterySession(realReading: nil)
+    session.setThresholds(higher)
+
+    session.receive(onBattery(55))
+
+    XCTAssertEqual(session.tracker?.phase, .discharging(.drowsy))
+  }
+
   // MARK: - Menu
 
   func testMenuOffersTheSpecChoicesInOrder() {

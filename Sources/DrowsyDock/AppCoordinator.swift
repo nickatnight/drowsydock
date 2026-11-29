@@ -26,6 +26,11 @@ final class AppCoordinator {
     category: "mascot"
   )
 
+  private static let settingsLogger = MirroredLogger(
+    subsystem: LogSubsystem.app,
+    category: "settings"
+  )
+
   // macOS posts this, undocumented, whenever an app's Accessibility grant changes. It is a hint:
   // TCC may not report the new grant at once, so the grant is checked again a moment later.
   private static let accessibilityListChanged = Notification.Name("com.apple.accessibility.api")
@@ -33,6 +38,7 @@ final class AppCoordinator {
 
   let battery: BatteryMonitor
   private(set) var isAccessibilityGranted: Bool
+  private(set) var settings: AppSettings
 
   @ObservationIgnored let overlay: MascotOverlay
   @ObservationIgnored private var menuObserver: (any NSObjectProtocol)?
@@ -42,6 +48,7 @@ final class AppCoordinator {
   @ObservationIgnored private let readsAccessibilityGrant: @MainActor () -> Bool
   @ObservationIgnored private let dockTracker: any DockTracking
   @ObservationIgnored private var crowdEffect: CrowdEffectRule
+  @ObservationIgnored private let settingsStore: SettingsStore
 
   convenience init(
     arguments: [String] = CommandLine.arguments,
@@ -50,10 +57,12 @@ final class AppCoordinator {
     // First, so the file gets BatteryMonitor's "Started:" and the grant line, which the live script
     // waits for.
     QALogFile.startIfRequested(by: arguments, in: qaLogFolder)
+    let settingsStore = SettingsStore(defaults: .standard)
     self.init(
-      battery: BatteryMonitor(),
+      battery: BatteryMonitor(thresholds: settingsStore.load().thresholds),
       overlay: MascotOverlay(),
       readsAccessibilityGrant: { AccessibilityPermission.isGranted },
+      settingsStore: settingsStore,
       makeDockTracker: { onPresentationChange in
         DockTracker(
           spriteSize: MascotOverlay.spriteSize,
@@ -68,17 +77,23 @@ final class AppCoordinator {
     overlay: MascotOverlay,
     readsAccessibilityGrant: @escaping @MainActor () -> Bool,
     workspaceNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter,
+    settingsStore: SettingsStore,
     makeDockTracker: (@escaping @MainActor (OverlayPresentation) -> Void) -> any DockTracking
   ) {
     self.battery = battery
     self.overlay = overlay
     self.readsAccessibilityGrant = readsAccessibilityGrant
+    self.settingsStore = settingsStore
+    let settings = settingsStore.load()
+    self.settings = settings
+    // Before `onPhaseChange` is set: nobody has seen the state the default thresholds gave.
+    battery.setThresholds(settings.thresholds)
     isAccessibilityGranted = readsAccessibilityGrant()
     crowdEffect = CrowdEffectRule(startingIn: battery.session.tracker?.phase)
     dockTracker = makeDockTracker { [overlay] presentation in
       overlay.present(presentation)
     }
-    overlay.show(battery.session.tracker?.phase.mood)
+    overlay.show(mood(for: battery.session.tracker?.phase))
     battery.onPhaseChange = { [weak self] phase, isResync in
       self?.batteryPhaseDidChange(phase, isResync: isResync)
     }
@@ -116,6 +131,20 @@ final class AppCoordinator {
     AccessibilityPermission.requestAndOpenSettings()
   }
 
+  /// Saves `settings` and applies them at once.
+  func apply(_ settings: AppSettings) {
+    let previous = self.settings
+    guard settings != previous else { return }
+    self.settings = settings
+    settingsStore.save(settings)
+    Self.settingsLogger.notice(Self.settingsMessage(settings))
+    battery.setThresholds(settings.thresholds)
+    if settings.showsMascot != previous.showsMascot {
+      // The cat comes back in its current pose, without replaying what happened while it was off.
+      overlay.show(mood(for: battery.session.tracker?.phase), animated: false)
+    }
+  }
+
   func logDockGeometry() {
     do {
       Self.dockLogger.notice(Self.dockGeometryMessage(try DockReader.read()))
@@ -124,13 +153,17 @@ final class AppCoordinator {
     }
   }
 
+  private func mood(for phase: DrowsinessTracker.Phase?) -> MascotMood? {
+    settings.showsMascot ? phase?.mood : nil
+  }
+
   private func batteryPhaseDidChange(_ phase: DrowsinessTracker.Phase?, isResync: Bool) {
-    overlay.show(phase?.mood, animated: !isResync)
+    overlay.show(mood(for: phase), animated: !isResync)
     guard !isResync else {
       crowdEffect.resynced(to: phase)
       return
     }
-    guard crowdEffect.phaseChanged(to: phase) else { return }
+    guard crowdEffect.phaseChanged(to: phase, isEnabled: settings.playsCrowdEffect) else { return }
     if overlay.playCrowdEffect() {
       Self.mascotLogger.notice(Self.waveMessage)
     } else {
@@ -169,6 +202,16 @@ extension AppCoordinator {
 
   static func accessibilityMessage(isGranted: Bool) -> String {
     "Accessibility granted: \(isGranted)"
+  }
+
+  static func settingsMessage(_ settings: AppSettings) -> String {
+    let thresholds = settings.thresholds
+    let percentages = [
+      thresholds.drowsyBelow, thresholds.yawningBelow, thresholds.noddingOffBelow,
+      thresholds.asleepBelow,
+    ]
+    return "Settings changed: thresholds \(percentages.map(String.init).joined(separator: "/")),"
+      + " cat shown: \(settings.showsMascot), crowd effect: \(settings.playsCrowdEffect)"
   }
 
   static func dockGeometryMessage(_ geometry: DockGeometry) -> String {

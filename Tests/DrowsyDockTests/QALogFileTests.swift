@@ -231,6 +231,7 @@ final class QALogFileTests: XCTestCase {
       battery: BatteryMonitor(source: power, clock: TestClock()),
       overlay: MascotOverlay(catScene: MascotScene(clock: TestClock())),
       readsAccessibilityGrant: { true },
+      settingsStore: scratchSettings().store,
       makeDockTracker: { onPresentationChange in
         tracker.onPresentationChange = onPresentationChange
         return tracker

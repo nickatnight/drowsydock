@@ -41,6 +41,7 @@ final class QALogMessageTests: XCTestCase {
       ),
       overlay: MascotOverlay(catScene: MascotScene(clock: TestClock())),
       readsAccessibilityGrant: { true },
+      settingsStore: scratchSettings().store,
       makeDockTracker: { onPresentationChange in
         tracker.onPresentationChange = onPresentationChange
         return tracker

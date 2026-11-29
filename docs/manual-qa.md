@@ -112,6 +112,16 @@ The owner's first real release checks spec success criterion 9, which no agent o
 |---|---|---|
 | 18.1 | With the Developer ID certificate and the `drowsydock-notary` profile set up, run `scripts/release.sh` with `DEVELOPER_ID` and `NOTARY_PROFILE` on a clean checkout tagged `v<version>`. Publish with `gh release create`, then download the zip from the release page on a Mac that has never run DrowsyDock, unzip it and open the app. | The run reports `Accepted`, then `source=Notarized Developer ID`, and ends with `dist/DrowsyDock-<version>.zip` and its `.sha256`; `shasum -a 256 -c` passes in `dist/`. On the other Mac, `spctl --assess --type execute -v DrowsyDock.app` reports `accepted` and `source=Notarized Developer ID`, and the app opens after macOS's usual question about an app downloaded from the internet, with no warning about an unidentified developer. If the script misread any of Apple's tools' output, note it here. |
 
+### Settings
+
+The rules behind the window are automated (12.4 to 12.8); these rows check the window itself.
+
+| # | Check | Expected |
+|---|---|---|
+| 12.1 | With another app in front, open DrowsyDock's menu and choose `Settings…`. Close the window, then press Cmd-, with the menu open. | The Settings window opens in front of the other app both times, with Battery levels at 50, 30, 20 and 10% on a fresh install, and both On the Dock switches on. |
+| 12.2 | Step Yawning below up until it reaches Drowsy below, then step it back down by one. | While the values aren't strictly descending, "Each value must be lower than the one above it." shows in red and Save is greyed out. Stepping back enables Save; nothing changes on the Dock until you click it. |
+| 12.3 | Change a level and click Save, turn off both switches, then quit DrowsyDock and open it again. Open Settings, click Reset to Defaults and turn both switches back on. | After the relaunch the window shows the saved level and both switches off, no cat is on the Dock, and the menu line uses the saved level. Reset brings back 50, 30, 20 and 10% at once and the cat returns. A `Settings changed:` line is logged for each change, with no times or other personal data. |
+
 ### The eye
 
 | # | Check | Expected |
@@ -120,7 +130,7 @@ The owner's first real release checks spec success criterion 9, which no agent o
 | 3.17 | With the grant and the cat showing, open the menu, go to Debug ▸ Simulate battery, move up and down through the levels, then pick 5%. Open it again and pick 80%. | The submenus open and the highlight follows the pointer as in other menu-bar menus. The menu closes with its usual fade, and the cat starts its transition (10.4, 10.11) as the menu disappears. A harness that drove this same SwiftUI menu measured AppKit's own work when the menu closes at 34 to 58 ms of main-thread time whether or not the app did anything. DrowsyDock's part was under 10 ms on the first pick and under 1.5 ms after that, and it runs after menu tracking has ended. If the menu stutters anyway, repeat the picks while `sample DrowsyDock 10 1 -file menu.txt` runs and attach `menu.txt`. |
 | E.1 | Choose each Simulate battery level and Charging once, and look at the cat on the Dock for a few seconds each. | Each pose and its ambient behaviour look like the snapshots under `Tests/DrowsyDockTests/Snapshots/`, and nothing looks broken: no clipped ears, no stray shapes, the veil over the Dock. Once, after Charging then 5%, watch the wave: each dark square sits on its icon's artwork with no taller box above or below it (11.1; the snapshot draws its own fixture icons, so only the real Dock shows the fit). |
 
-That is 30 rows. Not runnable yet:
+That is 33 rows. Not runnable yet:
 
 | # | Check | Status |
 |---|---|---|
@@ -212,6 +222,11 @@ That is 30 rows. Not runnable yet:
 | 11.6 | Turn on Dock auto-hide and let the Dock hide | `AppCoordinatorTests.testFallingAsleepWhileTheDockIsHiddenUsesUpTheCycle` | `autohide` |
 | 11.7 | Charging, then 5%, then hover the Trash in the middle of the wave: The wave stops at once and doesn't resume when the pointer leaves | `AppCoordinatorTests.testHoveringStopsTheWaveForGood` | – |
 | 11.8 | Launch the app with the battery simulated or really below 10%: No wave at launch | `AppCoordinatorTests.testLaunchingAsleepPlaysNoWave` | – |
+| 12.4 | Save new levels while discharging: the menu line and the cat change to the state the new levels give, at once, even when that is less sleepy | `AppCoordinatorTests.testNewThresholdsChangeTheStateAtOnceAndAreSaved`, `BatterySessionTests.testNewThresholdsRederiveTheShownState`, `DrowsinessTrackerTests.testThresholdChangeRederivesUpward` | – |
+| 12.5 | Save new levels while a Simulate battery level is picked, then pick Real, another level, or sleep and wake the Mac: every one uses the new levels | `BatterySessionTests.testNewThresholdsReachTheRealBatteryWhileSimulating`, `BatterySessionTests.testNewThresholdsReachLaterSimulatedLevelsAndResyncs`, `BatterySessionTests.testNewThresholdsReachABatteryThatAppearsLater` | – |
+| 12.6 | Turn Show the cat off at 5%, pick 15%, then turn it on: the cat and the veil go, stay away through the change, and the cat comes back in the 15% pose without a nod-off | `AppCoordinatorTests.testTurningTheCatOffHidesTheCatAndTheVeilUntilItIsTurnedOnAgain`, `AppCoordinatorTests.testAppStartsWithTheCatHiddenWhenItWasTurnedOff` | – |
+| 12.7 | Turn the Dock nod-off switch off, then 15%, then 5%: no wave, the veil still fades in | `AppCoordinatorTests.testWithTheCrowdEffectOffFallingAsleepPlaysNoWave`, `CrowdEffectRuleTests` | – |
+| 12.8 | Quit and reopen the app: the saved levels and switches are back; values edited by hand with `defaults write` that are missing, of the wrong type or not descending load as the defaults | `AppCoordinatorTests.testTheAppStartsWithTheSavedThresholds`, `SettingsStoreTests` | – |
 | 15.3 | Wake the Mac at another level than it slept at: The cat jumps to that level's pose without a transition, even when that is less sleepy | `AppCoordinatorTests.testWakingFromSleepJumpsToTheBatterysStateWithoutATransition`, `AppCoordinatorTests.testAChangeOnBatteryAnimatesTheCat`, `BatterySessionTests.testAResyncDerivesAfreshEvenWhenThatIsLessSleepy` | – |
 | 15.4 | Wake the Mac below 10% after sleeping above it: The cat jumps to the asleep pose, the veil fades in as it always does (0.2 s), no wave plays, and none plays later in that discharge cycle | `AppCoordinatorTests.testWakingFromSleepIntoAsleepPlaysNoWaveAndUsesUpTheCycle`, `BatterySessionTests.testAResyncFromAwakeToAsleepGoesStraightToAsleep`, `CrowdEffectRuleTests.testAWakeResyncIntoAsleepDoesNotPlayIt` | – |
 | 15.5 | Wake the Mac on AC power after sleeping on battery: `Awake`, without the wake-up | `AppCoordinatorTests.testWakingFromSleepOnACPowerShowsAwakeWithoutTheWakeUp`, `BatterySessionTests.testAResyncOntoACPowerIsAwakeWithoutAWakeUp` | – |
@@ -231,7 +246,8 @@ These files import AppKit, SpriteKit, IOKit, SwiftUI or the Accessibility API, o
 | File | Checked by |
 |---|---|
 | `DrowsyDockApp`, `AppDelegate` | live `launch` (1.1 to 1.3) |
-| `MenuContent` | live `levels` and `battery` drive its real menu; manual 3.17 |
+| `MenuContent` | live `levels` and `battery` drive its real menu; manual 3.17, 12.1 |
+| `SettingsView` | `AppCoordinatorTests` for what each control applies (12.4 to 12.8); manual 12.1 to 12.3 |
 | `MenuBarGlyph` | `MenuBarGlyphTests`: a template image, its size and VoiceOver label, and a snapshot of the mark |
 | `AppCoordinator` | `AppCoordinatorTests`; manual 4.1 to 4.5, 15.1, 15.2 |
 | `BatteryMonitor` | `AppCoordinatorTests`; live `battery` and `levels`; manual 3.2, 3.5, 3.6, 15.1, 15.2 |

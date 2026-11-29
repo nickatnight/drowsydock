@@ -27,6 +27,7 @@ final class AppCoordinatorTests: XCTestCase {
     let catFades: FadeRecorder
     let canvasFades: FadeRecorder
     let workspace: NotificationCenter
+    let settings: SettingsStore
 
     var line: String { coordinator.battery.statusText }
     var overlay: MascotOverlay { coordinator.overlay }
@@ -59,7 +60,12 @@ final class AppCoordinatorTests: XCTestCase {
     BatteryReading(clampingPercentage: percentage, powerState: .discharging)
   }
 
-  private func rig(battery: BatteryReading? = nil, granted: Bool = true) -> Rig {
+  private func rig(
+    battery: BatteryReading? = nil,
+    granted: Bool = true,
+    settings: SettingsStore? = nil
+  ) -> Rig {
+    let settings = settings ?? scratchSettings().store
     let power = FakePowerSource(battery ?? reading(46))
     let clock = TestClock()
     let grant = Grant(granted)
@@ -70,6 +76,7 @@ final class AppCoordinatorTests: XCTestCase {
       overlay: MascotOverlay(catScene: MascotScene(clock: TestClock())),
       readsAccessibilityGrant: { grant.isGranted },
       workspaceNotifications: workspace,
+      settingsStore: settings,
       makeDockTracker: { onPresentationChange in
         tracker.onPresentationChange = onPresentationChange
         return tracker
@@ -86,7 +93,8 @@ final class AppCoordinatorTests: XCTestCase {
       grant: grant,
       catFades: FadeRecorder(coordinator.overlay.catWindow),
       canvasFades: FadeRecorder(coordinator.overlay.canvasWindow),
-      workspace: workspace
+      workspace: workspace,
+      settings: settings
     )
   }
 
@@ -508,5 +516,75 @@ final class AppCoordinatorTests: XCTestCase {
     XCTAssertEqual(rig.line, "No battery detected")
     XCTAssertEqual(rig.overlay.catWindow.visibility, .hidden)
     XCTAssertEqual(rig.overlay.canvasWindow.visibility, .hidden)
+  }
+
+  // MARK: - Settings
+
+  // Trusted literals: strictly descending, inside 1...99.
+  private let lower = Thresholds(
+    drowsyBelow: 45, yawningBelow: 30, noddingOffBelow: 20, asleepBelow: 10)!
+  private let higher = Thresholds(
+    drowsyBelow: 60, yawningBelow: 50, noddingOffBelow: 40, asleepBelow: 30)!
+
+  func testTheAppStartsWithTheSavedThresholds() {
+    let (store, _) = scratchSettings()
+    store.save(AppSettings(thresholds: lower))
+
+    let rig = rig(battery: reading(46), settings: store)
+
+    XCTAssertEqual(rig.line, "46% · Discharging · Awake")
+  }
+
+  func testNewThresholdsChangeTheStateAtOnceAndAreSaved() {
+    let rig = rig(battery: reading(46))
+    rig.tracker.present(shown)
+    XCTAssertEqual(rig.line, "46% · Discharging · Drowsy")
+
+    rig.coordinator.apply(AppSettings(thresholds: higher))
+
+    XCTAssertEqual(rig.line, "46% · Discharging · Yawning")
+    XCTAssertEqual(rig.overlay.catScene.director.target, .drowsiness(.yawning))
+    XCTAssertEqual(rig.coordinator.settings.thresholds, higher)
+    XCTAssertEqual(rig.settings.load().thresholds, higher)
+  }
+
+  func testTurningTheCatOffHidesTheCatAndTheVeilUntilItIsTurnedOnAgain() {
+    let rig = rig()
+    rig.tracker.present(shown)
+    rig.percent(5)
+
+    rig.coordinator.apply(AppSettings(showsMascot: false))
+    XCTAssertEqual(rig.overlay.catWindow.visibility, .hidden)
+    XCTAssertEqual(rig.overlay.canvasWindow.visibility, .hidden)
+    rig.percent(15)
+    XCTAssertEqual(rig.overlay.catWindow.visibility, .hidden, "a new state keeps it hidden")
+    XCTAssertFalse(rig.settings.load().showsMascot)
+    rig.coordinator.apply(AppSettings(showsMascot: true))
+
+    XCTAssertEqual(rig.overlay.catWindow.visibility, .shown)
+    XCTAssertEqual(rig.overlay.catScene.director.shown, .drowsiness(.noddingOff))
+    XCTAssertFalse(rig.overlay.catScene.director.isAnimating, "no nod-off replayed on return")
+  }
+
+  func testAppStartsWithTheCatHiddenWhenItWasTurnedOff() {
+    let (store, _) = scratchSettings()
+    store.save(AppSettings(showsMascot: false))
+    let rig = rig(settings: store)
+
+    rig.tracker.present(shown)
+
+    XCTAssertEqual(rig.overlay.catWindow.visibility, .hidden)
+  }
+
+  func testWithTheCrowdEffectOffFallingAsleepPlaysNoWave() {
+    let rig = rig()
+    rig.tracker.present(shown)
+    rig.coordinator.apply(AppSettings(playsCrowdEffect: false))
+    rig.percent(15)
+
+    rig.percent(5)
+
+    XCTAssertFalse(isWavePlaying(rig))
+    XCTAssertEqual(rig.overlay.canvasWindow.visibility, .shown, "the veil still shows")
   }
 }

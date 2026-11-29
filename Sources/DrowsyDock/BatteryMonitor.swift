@@ -41,11 +41,12 @@ final class BatteryMonitor {
 
   init(
     source: any PowerSource = IOKitPowerSource(),
-    clock: any Clock<Duration> = ContinuousClock()
+    clock: any Clock<Duration> = ContinuousClock(),
+    thresholds: Thresholds = .default
   ) {
     self.source = source
     self.clock = clock
-    session = BatterySession(realReading: source.readBattery())
+    session = BatterySession(realReading: source.readBattery(), thresholds: thresholds)
     isLowPowerModeOn = source.isLowPowerModeOn
     Self.logger.notice("Started: \(logLine)")
 
@@ -62,6 +63,10 @@ final class BatteryMonitor {
 
   func simulate(_ simulation: BatterySimulation) {
     changeStatus { session.simulate(simulation) }
+  }
+
+  func setThresholds(_ thresholds: Thresholds) {
+    changeStatus { session.setThresholds(thresholds) }
   }
 
   func resync() {
