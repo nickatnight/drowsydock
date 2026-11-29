@@ -128,7 +128,7 @@ final class AppCoordinator {
       queue: .main
     ) { [weak self] _ in
       MainActor.assumeIsolated {
-        self?.checkQuietHours()
+        self?.applyQuietHoursAndScheduleNext()
         self?.battery.resync()
       }
     }
@@ -136,10 +136,10 @@ final class AppCoordinator {
     clockObservers = clockChanges.map { change in
       systemNotifications.addObserver(forName: change, object: nil, queue: .main) { [weak self] _ in
         NSTimeZone.resetSystemTimeZone()
-        MainActor.assumeIsolated { self?.checkQuietHours() }
+        MainActor.assumeIsolated { self?.applyQuietHoursAndScheduleNext() }
       }
     }
-    checkQuietHours()
+    applyQuietHoursAndScheduleNext()
   }
 
   func startDockTracking() {
@@ -161,7 +161,7 @@ final class AppCoordinator {
       overlay.show(mood(for: battery.session.tracker?.phase), animated: false)
     }
     if settings.quietHours != previous.quietHours {
-      checkQuietHours()
+      applyQuietHoursAndScheduleNext()
     }
   }
 
@@ -197,7 +197,7 @@ final class AppCoordinator {
     }
   }
 
-  private func checkQuietHours() {
+  private func applyQuietHoursAndScheduleNext() {
     let now = now()
     let calendar = Calendar.autoupdatingCurrent
     setQuiet(settings.quietHours.contains(now, in: calendar))
@@ -207,7 +207,7 @@ final class AppCoordinator {
       guard (try? await clock.sleep(for: .seconds(change.timeIntervalSince(now)))) != nil else {
         return
       }
-      self?.checkQuietHours()
+      self?.applyQuietHoursAndScheduleNext()
     }
   }
 
