@@ -2,12 +2,12 @@ import DrowsyDockCore
 import XCTest
 
 final class QuietHoursTests: XCTestCase {
-  private let calendar: Calendar = {
-    var calendar = Calendar(identifier: .gregorian)
+  private var calendar = Calendar(identifier: .gregorian)
+
+  override func setUpWithError() throws {
     // Berlin, for a daylight saving change to test against.
-    calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
-    return calendar
-  }()
+    calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Berlin"))
+  }
 
   private func at(
     _ hour: Int,
