@@ -2,12 +2,13 @@ import DrowsyDockCore
 import XCTest
 
 final class SettingsStoreTests: XCTestCase {
-  private var suiteName = ""
+  // One fixed name, as in `scratchSettings()`: an emptied suite still leaves its plist behind.
+  private let suiteName = "SettingsStoreTests"
   private var defaults = UserDefaults()
 
   override func setUpWithError() throws {
-    suiteName = "SettingsStoreTests.\(UUID().uuidString)"
     defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+    defaults.removePersistentDomain(forName: suiteName)
   }
 
   override func tearDown() {
