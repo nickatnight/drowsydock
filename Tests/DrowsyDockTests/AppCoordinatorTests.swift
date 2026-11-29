@@ -687,9 +687,13 @@ final class AppCoordinatorTests: XCTestCase {
     rig.coordinator.saveAndApply(AppSettings(quietHours: night))
     XCTAssertFalse(isSnoring(rig))
     XCTAssertEqual(rig.settings.load().quietHours, night)
+    waitUntil("the end of quiet hours is scheduled") { rig.quietClock.sleeperCount == 1 }
     rig.coordinator.saveAndApply(AppSettings())
 
     XCTAssertTrue(isSnoring(rig))
+    waitUntil("the check for the old quiet hours is cancelled") {
+      rig.quietClock.sleeperCount == 0
+    }
   }
 
   func testWakingFromSleepIntoQuietHoursHoldsTheCat() {
