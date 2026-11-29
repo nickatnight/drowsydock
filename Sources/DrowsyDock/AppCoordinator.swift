@@ -44,6 +44,7 @@ final class AppCoordinator {
   @ObservationIgnored private var menuObserver: (any NSObjectProtocol)?
   @ObservationIgnored private var accessibilityObserver: (any NSObjectProtocol)?
   @ObservationIgnored private var wakeObserver: (any NSObjectProtocol)?
+  @ObservationIgnored private var clockObservers: [any NSObjectProtocol] = []
   @ObservationIgnored private var grantRecheck: Task<Void, Never>?
   @ObservationIgnored private let readsAccessibilityGrant: @MainActor () -> Bool
   @ObservationIgnored private let dockTracker: any DockTracking
@@ -52,7 +53,7 @@ final class AppCoordinator {
   @ObservationIgnored private let clock: any Clock<Duration>
   @ObservationIgnored private let now: @MainActor () -> Date
   @ObservationIgnored private var isQuiet = false
-  @ObservationIgnored private var quietHoursChange: Task<Void, Never>?
+  @ObservationIgnored private var quietHoursCheck: Task<Void, Never>?
 
   convenience init(
     arguments: [String] = CommandLine.arguments,
@@ -80,6 +81,7 @@ final class AppCoordinator {
     overlay: MascotOverlay,
     readsAccessibilityGrant: @escaping @MainActor () -> Bool,
     workspaceNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter,
+    systemNotifications: NotificationCenter = .default,
     settingsStore: SettingsStore,
     clock: any Clock<Duration> = ContinuousClock(),
     now: @escaping @MainActor () -> Date = { Date() },
@@ -126,11 +128,19 @@ final class AppCoordinator {
       queue: .main
     ) { [weak self] _ in
       MainActor.assumeIsolated {
-        self?.refreshQuietHours()
+        self?.checkQuietHours()
         self?.battery.resync()
       }
     }
-    refreshQuietHours()
+    let clockChanges: [Notification.Name] = [.NSSystemClockDidChange, .NSSystemTimeZoneDidChange]
+    clockObservers = clockChanges.map { change in
+      systemNotifications.addObserver(forName: change, object: nil, queue: .main) { [weak self] _ in
+        // Foundation drops its cached time zone on this notification too, in no set order.
+        NSTimeZone.resetSystemTimeZone()
+        MainActor.assumeIsolated { self?.checkQuietHours() }
+      }
+    }
+    checkQuietHours()
   }
 
   func startDockTracking() {
@@ -152,7 +162,7 @@ final class AppCoordinator {
       overlay.show(mood(for: battery.session.tracker?.phase), animated: false)
     }
     if settings.quietHours != previous.quietHours {
-      refreshQuietHours()
+      checkQuietHours()
     }
   }
 
@@ -188,23 +198,26 @@ final class AppCoordinator {
     }
   }
 
-  private func refreshQuietHours() {
+  // Applies the quiet hours as they are now and checks again when they next start or end.
+  private func checkQuietHours() {
     let now = now()
     let calendar = Calendar.autoupdatingCurrent
-    let isQuiet = settings.quietHours.contains(now, in: calendar)
-    if isQuiet != self.isQuiet {
-      self.isQuiet = isQuiet
-      Self.mascotLogger.notice(isQuiet ? Self.quietHoursBeganMessage : Self.quietHoursEndedMessage)
-      overlay.setQuiet(isQuiet)
-    }
-    quietHoursChange?.cancel()
+    setQuiet(settings.quietHours.contains(now, in: calendar))
+    quietHoursCheck?.cancel()
     guard let change = settings.quietHours.nextChange(after: now, in: calendar) else { return }
-    quietHoursChange = Task { [weak self, clock] in
+    quietHoursCheck = Task { [weak self, clock] in
       guard (try? await clock.sleep(for: .seconds(change.timeIntervalSince(now)))) != nil else {
         return
       }
-      self?.refreshQuietHours()
+      self?.checkQuietHours()
     }
+  }
+
+  private func setQuiet(_ isQuiet: Bool) {
+    guard isQuiet != self.isQuiet else { return }
+    self.isQuiet = isQuiet
+    Self.mascotLogger.notice(isQuiet ? Self.quietHoursBeganMessage : Self.quietHoursEndedMessage)
+    overlay.setQuiet(isQuiet)
   }
 
   // Any process can post this notification, so this handler must never prompt or open System

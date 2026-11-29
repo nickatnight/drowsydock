@@ -36,6 +36,7 @@ final class AppCoordinatorTests: XCTestCase {
     let catFades: FadeRecorder
     let canvasFades: FadeRecorder
     let workspace: NotificationCenter
+    let system: NotificationCenter
     let settings: SettingsStore
     let sceneClock: TestClock
     let quietClock: TestClock
@@ -87,11 +88,13 @@ final class AppCoordinatorTests: XCTestCase {
     let grant = Grant(granted)
     let tracker = FakeDockTracker()
     let workspace = NotificationCenter()
+    let system = NotificationCenter()
     let coordinator = AppCoordinator(
       makeBattery: { BatteryMonitor(source: power, clock: clock, thresholds: $0) },
       overlay: MascotOverlay(catScene: MascotScene(clock: sceneClock)),
       readsAccessibilityGrant: { grant.isGranted },
       workspaceNotifications: workspace,
+      systemNotifications: system,
       settingsStore: settings,
       clock: quietClock,
       now: { wall.now },
@@ -112,6 +115,7 @@ final class AppCoordinatorTests: XCTestCase {
       catFades: FadeRecorder(coordinator.overlay.catWindow),
       canvasFades: FadeRecorder(coordinator.overlay.canvasWindow),
       workspace: workspace,
+      system: system,
       settings: settings,
       sceneClock: sceneClock,
       quietClock: quietClock,
@@ -699,5 +703,21 @@ final class AppCoordinatorTests: XCTestCase {
     rig.wakeFromSleep(to: reading(5))
 
     XCTAssertFalse(isSnoring(rig))
+  }
+
+  func testAClockOrTimeZoneChangeWhileAwakeAppliesQuietHoursAtOnce() {
+    let changes: [Notification.Name] = [.NSSystemClockDidChange, .NSSystemTimeZoneDidChange]
+    for change in changes {
+      let (store, _) = scratchSettings()
+      store.save(AppSettings(quietHours: night))
+      let rig = rig(battery: reading(5), settings: store, now: time(21, 0))
+      rig.tracker.present(shown)
+      XCTAssertTrue(isSnoring(rig))
+
+      rig.wall.now = time(23, 0)
+      rig.system.post(name: change, object: nil)
+
+      XCTAssertFalse(isSnoring(rig), "\(change.rawValue)")
+    }
   }
 }
