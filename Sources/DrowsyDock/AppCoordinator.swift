@@ -142,7 +142,7 @@ final class AppCoordinator {
     AccessibilityPermission.requestAndOpenSettings()
   }
 
-  func apply(_ settings: AppSettings) {
+  func saveAndApply(_ settings: AppSettings) {
     let previous = self.settings
     guard settings != previous else { return }
     self.settings = settings

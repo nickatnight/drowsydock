@@ -568,7 +568,7 @@ final class AppCoordinatorTests: XCTestCase {
     rig.tracker.present(shown)
     XCTAssertEqual(rig.line, "46% · Discharging · Drowsy")
 
-    rig.coordinator.apply(AppSettings(thresholds: higher))
+    rig.coordinator.saveAndApply(AppSettings(thresholds: higher))
 
     XCTAssertEqual(rig.line, "46% · Discharging · Yawning")
     XCTAssertEqual(rig.overlay.catScene.director.target, .drowsiness(.yawning))
@@ -581,13 +581,13 @@ final class AppCoordinatorTests: XCTestCase {
     rig.tracker.present(shown)
     rig.percent(5)
 
-    rig.coordinator.apply(AppSettings(showsMascot: false))
+    rig.coordinator.saveAndApply(AppSettings(showsMascot: false))
     XCTAssertEqual(rig.overlay.catWindow.visibility, .hidden)
     XCTAssertEqual(rig.overlay.canvasWindow.visibility, .hidden)
     rig.percent(15)
     XCTAssertEqual(rig.overlay.catWindow.visibility, .hidden, "a new state keeps it hidden")
     XCTAssertFalse(rig.settings.load().showsMascot)
-    rig.coordinator.apply(AppSettings(showsMascot: true))
+    rig.coordinator.saveAndApply(AppSettings(showsMascot: true))
 
     XCTAssertEqual(rig.overlay.catWindow.visibility, .shown)
     XCTAssertEqual(rig.overlay.catScene.director.shown, .drowsiness(.noddingOff))
@@ -607,7 +607,7 @@ final class AppCoordinatorTests: XCTestCase {
   func testWithTheCrowdEffectOffFallingAsleepPlaysNoWave() {
     let rig = rig()
     rig.tracker.present(shown)
-    rig.coordinator.apply(AppSettings(playsCrowdEffect: false))
+    rig.coordinator.saveAndApply(AppSettings(playsCrowdEffect: false))
     rig.percent(15)
 
     rig.percent(5)
@@ -680,10 +680,10 @@ final class AppCoordinatorTests: XCTestCase {
     rig.tracker.present(shown)
     XCTAssertTrue(isSnoring(rig))
 
-    rig.coordinator.apply(AppSettings(quietHours: night))
+    rig.coordinator.saveAndApply(AppSettings(quietHours: night))
     XCTAssertFalse(isSnoring(rig))
     XCTAssertEqual(rig.settings.load().quietHours, night)
-    rig.coordinator.apply(AppSettings())
+    rig.coordinator.saveAndApply(AppSettings())
 
     XCTAssertTrue(isSnoring(rig))
   }

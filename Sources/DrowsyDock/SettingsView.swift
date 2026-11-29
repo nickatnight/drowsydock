@@ -128,7 +128,7 @@ struct SettingsView: View {
   private func change(_ edit: (inout AppSettings) -> Void) {
     var settings = coordinator.settings
     edit(&settings)
-    coordinator.apply(settings)
+    coordinator.saveAndApply(settings)
   }
 
   private func quietTime(_ keyPath: KeyPath<QuietHours, Int>) -> Binding<Date> {
