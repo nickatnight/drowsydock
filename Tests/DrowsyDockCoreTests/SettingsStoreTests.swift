@@ -6,6 +6,7 @@ final class SettingsStoreTests: XCTestCase {
   private var defaults = UserDefaults()
 
   override func setUpWithError() throws {
+    // The same suite name scheme as DrowsyDockTests' scratchSettings(); change both together.
     let checkout = "\(#filePath)".components(separatedBy: "/Tests/")[0]
     suiteName = ["SettingsStoreTests", checkout, name]
       .map { $0.filter { $0.isLetter || $0.isNumber } }
