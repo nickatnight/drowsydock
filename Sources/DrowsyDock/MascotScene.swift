@@ -85,11 +85,15 @@ final class MascotScene: SKScene, HostedScene {
       stopEverything(before: nil)
       host?.isPaused = true
     } else if isQuiet, let target = director.target {
-      perform(director.jump(to: target))
+      holdStillWithTheZsRestored(in: target)
     } else {
       redraw()
       startAmbient()
     }
+  }
+
+  private func holdStillWithTheZsRestored(in target: MascotMood) {
+    perform(director.jump(to: target))
   }
 
   // MARK: - Transitions
