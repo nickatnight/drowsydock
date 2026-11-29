@@ -47,20 +47,24 @@ final class LaunchAtLogin {
   }
 
   func setOn(_ isOn: Bool) {
+    let state = isOn ? "on" : "off"
     do {
       if isOn {
         try SMAppService.mainApp.register()
       } else {
         try SMAppService.mainApp.unregister()
       }
-      Self.logger.notice("Launch at login turned \(isOn ? "on" : "off")")
+      Self.logger.notice("Launch at login turned \(state)")
     } catch {
-      let error = error as NSError
-      Self.logger.error(
-        "Launch at login couldn't be turned \(isOn ? "on" : "off"): \(error.domain) \(error.code)"
-      )
+      Self.logger.error("Launch at login couldn't be turned \(state): \(Self.redacted(error))")
     }
     refresh()
+  }
+
+  // Never the error's text: it can name the app's path, which holds the user's name.
+  static func redacted(_ error: any Error) -> String {
+    let error = error as NSError
+    return "\(error.domain) \(error.code)"
   }
 
   func openLoginItemsSettings() {

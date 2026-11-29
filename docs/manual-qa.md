@@ -271,7 +271,7 @@ These files import AppKit, SpriteKit, IOKit, SwiftUI or the Accessibility API, o
 | `DrowsyDockApp`, `AppDelegate` | live `launch` (1.1 to 1.3) |
 | `MenuContent` | live `levels` and `battery` drive its real menu; manual 3.17, 12.1 |
 | `SettingsView` | `AppCoordinatorTests` for what each control applies (12.4 to 12.8); manual 12.1 to 12.3, 13.1, 14.1 to 14.3 |
-| `LaunchAtLogin` | manual 14.1 to 14.3 |
+| `LaunchAtLogin` | `LaunchAtLoginTests`: a failure is logged as its error's domain and code only; manual 14.1 to 14.3 |
 | `MenuBarGlyph` | `MenuBarGlyphTests`: a template image, its size and VoiceOver label, and a snapshot of the mark |
 | `AppCoordinator` | `AppCoordinatorTests`; manual 4.1 to 4.5, 15.1, 15.2 |
 | `BatteryMonitor` | `AppCoordinatorTests`; live `battery` and `levels`; manual 3.2, 3.5, 3.6, 15.1, 15.2 |
