@@ -87,4 +87,34 @@ final class PoseSnapshotTests: XCTestCase {
       within: .sameRenderer
     )
   }
+
+  // MARK: - Quiet hours
+
+  func testQuietHoursHoldTheWholeAsleepPoseOnceTheSnoreStops() {
+    let scene = MascotScene(clock: TestClock(), generator: SplitMix64(seed: 2026))
+    let renderer = OffscreenRenderer(scene: scene)
+    scene.show(.drowsiness(.asleep), facing: .left)
+    scene.setActive(true)
+    renderer.advance(by: 2)
+
+    scene.setQuiet(true)
+
+    Snapshot.assert(
+      renderer.render(over: Snapshot.backdrop), named: "pose-asleep-left", within: .sameRenderer)
+  }
+
+  func testACatHiddenMidSnoreComesBackInQuietHoursInTheWholeAsleepPose() {
+    let scene = MascotScene(clock: TestClock(), generator: SplitMix64(seed: 2026))
+    let renderer = OffscreenRenderer(scene: scene)
+    scene.show(.drowsiness(.asleep), facing: .left)
+    scene.setActive(true)
+    renderer.advance(by: 2)
+    scene.setActive(false)
+    scene.setQuiet(true)
+
+    scene.setActive(true)
+
+    Snapshot.assert(
+      renderer.render(over: Snapshot.backdrop), named: "pose-asleep-left", within: .sameRenderer)
+  }
 }

@@ -62,31 +62,37 @@ final class MascotScene: SKScene, HostedScene {
   func setActive(_ isActive: Bool) {
     guard isActive != self.isActive else { return }
     self.isActive = isActive
-    if isActive {
-      redraw()
-      startAmbient()
-    } else {
+    updatePlayback()
+  }
+
+  /// In quiet hours the cat holds its pose: changes cut, and nothing plays between them.
+  func setQuiet(_ isQuiet: Bool) {
+    guard isQuiet != self.isQuiet else { return }
+    self.isQuiet = isQuiet
+    updatePlayback()
+  }
+
+  var needsAnotherFrame: Bool {
+    isPlayingGestureOrLoop || director.isAnimating
+  }
+
+  // MARK: - Playback
+
+  // Stops or starts what plays to match `isActive` and `isQuiet`, whichever changed. Hiding the
+  // cat stops a loop without its pose's "z"s, so a cat that may not move gets its whole pose back.
+  private func updatePlayback() {
+    if !isActive {
       if director.isAnimating, let target = director.target {
         perform(director.jump(to: target))
       }
       stopEverything(before: nil)
       host?.isPaused = true
-    }
-  }
-
-  func setQuiet(_ isQuiet: Bool) {
-    guard isQuiet != self.isQuiet else { return }
-    self.isQuiet = isQuiet
-    guard isActive else { return }
-    if isQuiet, let target = director.target {
+    } else if isQuiet, let target = director.target {
       perform(director.jump(to: target))
     } else {
+      redraw()
       startAmbient()
     }
-  }
-
-  var needsAnotherFrame: Bool {
-    isPlayingGestureOrLoop || director.isAnimating
   }
 
   // MARK: - Transitions
