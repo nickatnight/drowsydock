@@ -4,9 +4,12 @@ import XCTest
 
 extension XCTestCase {
   func scratchSettings() -> (store: SettingsStore, defaults: UserDefaults) {
-    // One fixed name: an emptied suite still leaves its plist in ~/Library/Preferences, so a name
-    // per test would leave a file per test. `swift test` runs the tests one at a time.
-    let suiteName = "DrowsyDockTests.settings"
+    // Named after this checkout and this test: each run reuses the test's one plist in
+    // ~/Library/Preferences, and no other checkout or parallel test shares the suite.
+    let checkout = "\(#filePath)".components(separatedBy: "/Tests/")[0]
+    let suiteName = ["DrowsyDockTests", checkout, name]
+      .map { $0.filter { $0.isLetter || $0.isNumber } }
+      .joined(separator: ".")
     // Only `NSGlobalDomain` and the app's own bundle identifier make it return nil.
     let defaults = UserDefaults(suiteName: suiteName)!
     defaults.removePersistentDomain(forName: suiteName)
