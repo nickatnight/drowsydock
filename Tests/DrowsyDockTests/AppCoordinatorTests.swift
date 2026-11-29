@@ -88,7 +88,7 @@ final class AppCoordinatorTests: XCTestCase {
     let tracker = FakeDockTracker()
     let workspace = NotificationCenter()
     let coordinator = AppCoordinator(
-      battery: BatteryMonitor(source: power, clock: clock),
+      makeBattery: { BatteryMonitor(source: power, clock: clock, thresholds: $0) },
       overlay: MascotOverlay(catScene: MascotScene(clock: sceneClock)),
       readsAccessibilityGrant: { grant.isGranted },
       workspaceNotifications: workspace,

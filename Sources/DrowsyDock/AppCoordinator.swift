@@ -61,12 +61,11 @@ final class AppCoordinator {
     // First, so the file gets BatteryMonitor's "Started:" and the grant line, which the live script
     // waits for.
     QALogFile.startIfRequested(by: arguments, in: qaLogFolder)
-    let settingsStore = SettingsStore(defaults: .standard)
     self.init(
-      battery: BatteryMonitor(thresholds: settingsStore.load().thresholds),
+      makeBattery: { BatteryMonitor(thresholds: $0) },
       overlay: MascotOverlay(),
       readsAccessibilityGrant: { AccessibilityPermission.isGranted },
-      settingsStore: settingsStore,
+      settingsStore: SettingsStore(defaults: .standard),
       makeDockTracker: { onPresentationChange in
         DockTracker(
           spriteSize: MascotOverlay.spriteSize,
@@ -77,7 +76,7 @@ final class AppCoordinator {
   }
 
   init(
-    battery: BatteryMonitor,
+    makeBattery: (Thresholds) -> BatteryMonitor,
     overlay: MascotOverlay,
     readsAccessibilityGrant: @escaping @MainActor () -> Bool,
     workspaceNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter,
@@ -86,15 +85,15 @@ final class AppCoordinator {
     now: @escaping @MainActor () -> Date = { Date() },
     makeDockTracker: (@escaping @MainActor (OverlayPresentation) -> Void) -> any DockTracking
   ) {
+    let settings = settingsStore.load()
+    self.settings = settings
+    let battery = makeBattery(settings.thresholds)
     self.battery = battery
     self.overlay = overlay
     self.readsAccessibilityGrant = readsAccessibilityGrant
     self.settingsStore = settingsStore
     self.clock = clock
     self.now = now
-    let settings = settingsStore.load()
-    self.settings = settings
-    battery.setThresholds(settings.thresholds)
     isAccessibilityGranted = readsAccessibilityGrant()
     crowdEffect = CrowdEffectRule(startingIn: battery.session.tracker?.phase)
     dockTracker = makeDockTracker { [overlay] presentation in
