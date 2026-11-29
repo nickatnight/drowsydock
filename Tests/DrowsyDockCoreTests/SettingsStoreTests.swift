@@ -115,4 +115,19 @@ final class SettingsStoreTests: XCTestCase {
       try XCTUnwrap(QuietHours(isOn: true, start: 23 * 60, end: 7 * 60))
     )
   }
+
+  func testValidStoredSwitchesAndQuietHoursLoadUnderTheirStoredKeys() throws {
+    defaults.set(false, forKey: "showsMascot")
+    defaults.set(false, forKey: "playsCrowdEffect")
+    defaults.set(true, forKey: "quietHoursOn")
+    defaults.set(23 * 60, forKey: "quietHoursStart")
+    defaults.set(6 * 60, forKey: "quietHoursEnd")
+
+    let settings = SettingsStore(defaults: defaults).load()
+
+    XCTAssertFalse(settings.showsMascot)
+    XCTAssertFalse(settings.playsCrowdEffect)
+    XCTAssertEqual(
+      settings.quietHours, try XCTUnwrap(QuietHours(isOn: true, start: 23 * 60, end: 6 * 60)))
+  }
 }
