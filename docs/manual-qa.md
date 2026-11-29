@@ -122,6 +122,16 @@ The rules behind the window are automated (12.4 to 12.8); these rows check the w
 | 12.2 | Step Yawning below up until it reaches Drowsy below, then step it back down by one. | While the values aren't strictly descending, "Each value must be lower than the one above it." shows in red and Save is greyed out. Stepping back enables Save; nothing changes on the Dock until you click it. |
 | 12.3 | Change a level and click Save, turn off both switches, then quit DrowsyDock and open it again. Open Settings, click Reset to Defaults and turn both switches back on. | After the relaunch the window shows the saved level and both switches off, no cat is on the Dock, and the menu line uses the saved level. Reset brings back 50, 30, 20 and 10% at once and the cat returns. A `Settings changed:` line is logged for each change, with no times or other personal data. |
 
+### Launch at login
+
+`LaunchAtLogin` only reads and changes `SMAppService.mainApp`; macOS keeps the setting, so these rows need a real login. Remove the login item afterwards if you don't want it (turn the switch off, or System Settings ▸ General ▸ Login Items).
+
+| # | Check | Expected |
+|---|---|---|
+| 14.1 | Run DrowsyDock from `build/` and open Settings. Then copy it to `/Applications`, quit it, open the copy and open Settings again. | From `build/`, the Login section says "Move DrowsyDock to your Applications folder first, so macOS can find it at login." From `/Applications`, it doesn't. |
+| 14.2 | In the copy in `/Applications`, turn on Open DrowsyDock at login, then log out and back in. | The switch stays on (or shows "macOS needs your approval…" with an Open Login Items Settings… button, which opens System Settings ▸ General ▸ Login Items; allow DrowsyDock there, come back, and the note goes). `Launch at login turned on` is logged. After logging back in, DrowsyDock is in the menu bar without being opened by hand. |
+| 14.3 | Turn the switch off, then log out and back in. In System Settings ▸ General ▸ Login Items, remove DrowsyDock while the Settings window is open, then click the window. | `Launch at login turned off` is logged and DrowsyDock doesn't open at login. After the removal in System Settings, the switch shows off as soon as the window is clicked. A failure logs `Launch at login couldn't be turned …` with only an error domain and code. |
+
 ### The eye
 
 | # | Check | Expected |
@@ -130,7 +140,7 @@ The rules behind the window are automated (12.4 to 12.8); these rows check the w
 | 3.17 | With the grant and the cat showing, open the menu, go to Debug ▸ Simulate battery, move up and down through the levels, then pick 5%. Open it again and pick 80%. | The submenus open and the highlight follows the pointer as in other menu-bar menus. The menu closes with its usual fade, and the cat starts its transition (10.4, 10.11) as the menu disappears. A harness that drove this same SwiftUI menu measured AppKit's own work when the menu closes at 34 to 58 ms of main-thread time whether or not the app did anything. DrowsyDock's part was under 10 ms on the first pick and under 1.5 ms after that, and it runs after menu tracking has ended. If the menu stutters anyway, repeat the picks while `sample DrowsyDock 10 1 -file menu.txt` runs and attach `menu.txt`. |
 | E.1 | Choose each Simulate battery level and Charging once, and look at the cat on the Dock for a few seconds each. | Each pose and its ambient behaviour look like the snapshots under `Tests/DrowsyDockTests/Snapshots/`, and nothing looks broken: no clipped ears, no stray shapes, the veil over the Dock. Once, after Charging then 5%, watch the wave: each dark square sits on its icon's artwork with no taller box above or below it (11.1; the snapshot draws its own fixture icons, so only the real Dock shows the fit). |
 
-That is 33 rows. Not runnable yet:
+That is 36 rows. Not runnable yet:
 
 | # | Check | Status |
 |---|---|---|
@@ -247,7 +257,8 @@ These files import AppKit, SpriteKit, IOKit, SwiftUI or the Accessibility API, o
 |---|---|
 | `DrowsyDockApp`, `AppDelegate` | live `launch` (1.1 to 1.3) |
 | `MenuContent` | live `levels` and `battery` drive its real menu; manual 3.17, 12.1 |
-| `SettingsView` | `AppCoordinatorTests` for what each control applies (12.4 to 12.8); manual 12.1 to 12.3 |
+| `SettingsView` | `AppCoordinatorTests` for what each control applies (12.4 to 12.8); manual 12.1 to 12.3, 14.1 to 14.3 |
+| `LaunchAtLogin` | manual 14.1 to 14.3 |
 | `MenuBarGlyph` | `MenuBarGlyphTests`: a template image, its size and VoiceOver label, and a snapshot of the mark |
 | `AppCoordinator` | `AppCoordinatorTests`; manual 4.1 to 4.5, 15.1, 15.2 |
 | `BatteryMonitor` | `AppCoordinatorTests`; live `battery` and `levels`; manual 3.2, 3.5, 3.6, 15.1, 15.2 |

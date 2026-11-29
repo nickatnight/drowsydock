@@ -75,6 +75,7 @@ While the Mac runs on battery, the cat follows the percentage:
 - **Battery levels**: the four percentages in the table above. Each must be lower than the one above it, and Save stays greyed out until they are. A saved change applies at once, even if that makes the cat less sleepy. **Reset to Defaults** puts back 50, 30, 20 and 10%.
 - **Show the cat**: off hides the cat, the veil and the wave.
 - **Nod off the whole Dock as the cat falls asleep**: the wave above.
+- **Open DrowsyDock at login**: macOS keeps this one, in System Settings ▸ General ▸ Login Items. It works once DrowsyDock is in your Applications folder, and macOS may ask you to allow it there first.
 
 ## Your data
 
