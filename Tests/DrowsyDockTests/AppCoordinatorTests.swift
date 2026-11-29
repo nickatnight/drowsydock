@@ -18,6 +18,15 @@ final class AppCoordinatorTests: XCTestCase {
   }
 
   @MainActor
+  private final class Wall {
+    var now: Date
+
+    init(_ now: Date) {
+      self.now = now
+    }
+  }
+
+  @MainActor
   private struct Rig {
     let coordinator: AppCoordinator
     let power: FakePowerSource
@@ -28,6 +37,9 @@ final class AppCoordinatorTests: XCTestCase {
     let canvasFades: FadeRecorder
     let workspace: NotificationCenter
     let settings: SettingsStore
+    let sceneClock: TestClock
+    let quietClock: TestClock
+    let wall: Wall
 
     var line: String { coordinator.battery.statusText }
     var overlay: MascotOverlay { coordinator.overlay }
@@ -63,9 +75,13 @@ final class AppCoordinatorTests: XCTestCase {
   private func rig(
     battery: BatteryReading? = nil,
     granted: Bool = true,
-    settings: SettingsStore? = nil
+    settings: SettingsStore? = nil,
+    now: Date? = nil
   ) -> Rig {
     let settings = settings ?? scratchSettings().store
+    let sceneClock = TestClock()
+    let quietClock = TestClock()
+    let wall = Wall(now ?? time(12, 0))
     let power = FakePowerSource(battery ?? reading(46))
     let clock = TestClock()
     let grant = Grant(granted)
@@ -73,10 +89,12 @@ final class AppCoordinatorTests: XCTestCase {
     let workspace = NotificationCenter()
     let coordinator = AppCoordinator(
       battery: BatteryMonitor(source: power, clock: clock),
-      overlay: MascotOverlay(catScene: MascotScene(clock: TestClock())),
+      overlay: MascotOverlay(catScene: MascotScene(clock: sceneClock)),
       readsAccessibilityGrant: { grant.isGranted },
       workspaceNotifications: workspace,
       settingsStore: settings,
+      clock: quietClock,
+      now: { wall.now },
       makeDockTracker: { onPresentationChange in
         tracker.onPresentationChange = onPresentationChange
         return tracker
@@ -94,8 +112,19 @@ final class AppCoordinatorTests: XCTestCase {
       catFades: FadeRecorder(coordinator.overlay.catWindow),
       canvasFades: FadeRecorder(coordinator.overlay.canvasWindow),
       workspace: workspace,
-      settings: settings
+      settings: settings,
+      sceneClock: sceneClock,
+      quietClock: quietClock,
+      wall: wall
     )
+  }
+
+  // A day without a daylight saving change, in the test's own time zone, as the app reads it.
+  private func time(_ hour: Int, _ minute: Int, nextDay: Bool = false) -> Date {
+    let day = DateComponents(
+      year: 2026, month: 6, day: nextDay ? 16 : 15, hour: hour, minute: minute)
+    // Every time zone has 15 June 2026 at whole hours and minutes.
+    return Calendar.current.date(from: day)!
   }
 
   private func endWaking(_ rig: Rig) {
@@ -586,5 +615,90 @@ final class AppCoordinatorTests: XCTestCase {
 
     XCTAssertFalse(isWavePlaying(rig))
     XCTAssertEqual(rig.overlay.canvasWindow.visibility, .shown, "the veil still shows")
+  }
+
+  // MARK: - Quiet hours
+
+  // A trusted literal: both times lie within the day.
+  private let night = QuietHours(isOn: true, start: 22 * 60, end: 7 * 60)!
+
+  private func isSnoring(_ rig: Rig) -> Bool {
+    rig.overlay.catScene.needsAnotherFrame
+  }
+
+  func testInQuietHoursChangesShowTheNewPoseAtOnceAndNothingPlays() {
+    let (store, _) = scratchSettings()
+    store.save(AppSettings(quietHours: night))
+    let rig = rig(settings: store, now: time(23, 0))
+    rig.tracker.present(shown)
+    OffscreenRenderer.drainMainQueue()
+    XCTAssertEqual(rig.sceneClock.sleeperCount, 0, "no slow blink scheduled")
+
+    rig.percent(25)
+    XCTAssertEqual(rig.overlay.catScene.director.shown, .drowsiness(.yawning))
+    XCTAssertFalse(rig.overlay.catScene.director.isAnimating, "no yawn into the state")
+    rig.percent(5)
+
+    XCTAssertEqual(rig.overlay.catScene.director.shown, .drowsiness(.asleep))
+    XCTAssertFalse(isSnoring(rig))
+    XCTAssertFalse(isWavePlaying(rig))
+    XCTAssertEqual(rig.overlay.canvasWindow.visibility, .shown, "the veil still shows")
+  }
+
+  func testOutsideQuietHoursTheCatBlinksAndYawns() {
+    let (store, _) = scratchSettings()
+    store.save(AppSettings(quietHours: night))
+    let rig = rig(settings: store, now: time(12, 0))
+    rig.tracker.present(shown)
+    waitUntil("a slow blink is scheduled") { rig.sceneClock.sleeperCount == 1 }
+
+    rig.percent(25)
+
+    XCTAssertTrue(rig.overlay.catScene.director.isAnimating)
+  }
+
+  func testQuietHoursStopTheSnoreWhenTheyStartAndStartItAgainWhenTheyEnd() {
+    let (store, _) = scratchSettings()
+    store.save(AppSettings(quietHours: night))
+    let rig = rig(battery: reading(5), settings: store, now: time(21, 59))
+    rig.tracker.present(shown)
+    XCTAssertTrue(isSnoring(rig))
+
+    waitUntil("the start of quiet hours is scheduled") { rig.quietClock.sleeperCount == 1 }
+    rig.wall.now = time(22, 0)
+    rig.quietClock.advance(by: .seconds(60))
+    waitUntil("the snore stops") { !isSnoring(rig) }
+    XCTAssertEqual(rig.overlay.catScene.director.shown, .drowsiness(.asleep))
+
+    waitUntil("the end of quiet hours is scheduled") { rig.quietClock.sleeperCount == 1 }
+    rig.wall.now = time(7, 0, nextDay: true)
+    rig.quietClock.advance(by: .seconds(9 * 60 * 60))
+    waitUntil("the snore starts again") { isSnoring(rig) }
+  }
+
+  func testTurningQuietHoursOnDuringThemHoldsTheCatAtOnce() {
+    let rig = rig(battery: reading(5), now: time(23, 0))
+    rig.tracker.present(shown)
+    XCTAssertTrue(isSnoring(rig))
+
+    rig.coordinator.apply(AppSettings(quietHours: night))
+    XCTAssertFalse(isSnoring(rig))
+    XCTAssertEqual(rig.settings.load().quietHours, night)
+    rig.coordinator.apply(AppSettings())
+
+    XCTAssertTrue(isSnoring(rig))
+  }
+
+  func testWakingFromSleepIntoQuietHoursHoldsTheCat() {
+    let (store, _) = scratchSettings()
+    store.save(AppSettings(quietHours: night))
+    let rig = rig(battery: reading(5), settings: store, now: time(21, 0))
+    rig.tracker.present(shown)
+    XCTAssertTrue(isSnoring(rig))
+
+    rig.wall.now = time(23, 0)
+    rig.wakeFromSleep(to: reading(5))
+
+    XCTAssertFalse(isSnoring(rig))
   }
 }

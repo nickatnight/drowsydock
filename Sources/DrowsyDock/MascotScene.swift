@@ -14,6 +14,7 @@ final class MascotScene: SKScene, HostedScene {
   private(set) var director = AnimationDirector()
   private var facing = DockPerch.Facing.left
   private var isActive = false
+  private var isQuiet = false
   private var isPlayingGestureOrLoop = false
   private var nextGesture: Task<Void, Never>?
   // Bumped whenever running work stops. SpriteKit can deliver a completion after its action was
@@ -48,7 +49,7 @@ final class MascotScene: SKScene, HostedScene {
     }
     // A resync after sleep jumps, as a hidden cat does: nobody watched the battery change.
     if isActive, animated {
-      if let step = director.request(mood) {
+      if let step = director.request(mood, quietHours: isQuiet) {
         perform(step)
       }
     } else if mood != director.target {
@@ -70,6 +71,20 @@ final class MascotScene: SKScene, HostedScene {
       }
       stopEverything(before: nil)
       host?.isPaused = true
+    }
+  }
+
+  /// In quiet hours the cat holds its pose: changes cut, and nothing plays between them. Starting
+  /// them stops whatever plays, at the newest pose; ending them starts the ambient behaviour again.
+  func setQuiet(_ isQuiet: Bool) {
+    guard isQuiet != self.isQuiet else { return }
+    self.isQuiet = isQuiet
+    // A hidden cat runs nothing, and `setActive(true)` asks the schedule again.
+    guard isActive else { return }
+    if isQuiet, let target = director.target {
+      perform(director.jump(to: target))
+    } else {
+      startAmbient()
     }
   }
 
@@ -97,7 +112,7 @@ final class MascotScene: SKScene, HostedScene {
   }
 
   private func animationFinished() {
-    if let next = director.finishAnimation() {
+    if let next = director.finishAnimation(quietHours: isQuiet) {
       perform(next)
     } else {
       redraw()
@@ -113,7 +128,7 @@ final class MascotScene: SKScene, HostedScene {
     guard isActive, !director.isAnimating, case .drowsiness(let state) = director.shown else {
       return
     }
-    switch AmbientSchedule.next(for: state, using: &generator) {
+    switch AmbientSchedule.next(for: state, quietHours: isQuiet, using: &generator) {
     case .oneShot(let gesture, let pause):
       nextGesture = Task { [weak self, generation, clock] in
         guard (try? await clock.sleep(for: pause)) != nil, !Task.isCancelled else { return }
@@ -124,6 +139,8 @@ final class MascotScene: SKScene, HostedScene {
       isPlayingGestureOrLoop = true
       cat.loop(loop)
       run(atFramesPerSecond: Self.loopFramesPerSecond)
+    case .hold:
+      break
     }
   }
 

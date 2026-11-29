@@ -9,14 +9,19 @@ public struct AppSettings: Sendable, Equatable {
   /// Whether the whole Dock nods off as the cat first falls asleep.
   public var playsCrowdEffect: Bool
 
+  /// When the cat holds still.
+  public var quietHours: QuietHours
+
   /// Creates settings, with the spec's defaults for anything left out.
   public init(
     thresholds: Thresholds = .default,
     showsMascot: Bool = true,
-    playsCrowdEffect: Bool = true
+    playsCrowdEffect: Bool = true,
+    quietHours: QuietHours = .default
   ) {
     self.thresholds = thresholds
     self.showsMascot = showsMascot
     self.playsCrowdEffect = playsCrowdEffect
+    self.quietHours = quietHours
   }
 }

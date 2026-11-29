@@ -49,6 +49,10 @@ final class AppCoordinator {
   @ObservationIgnored private let dockTracker: any DockTracking
   @ObservationIgnored private var crowdEffect: CrowdEffectRule
   @ObservationIgnored private let settingsStore: SettingsStore
+  @ObservationIgnored private let clock: any Clock<Duration>
+  @ObservationIgnored private let now: @MainActor () -> Date
+  @ObservationIgnored private var isQuiet = false
+  @ObservationIgnored private var quietHoursChange: Task<Void, Never>?
 
   convenience init(
     arguments: [String] = CommandLine.arguments,
@@ -78,12 +82,16 @@ final class AppCoordinator {
     readsAccessibilityGrant: @escaping @MainActor () -> Bool,
     workspaceNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter,
     settingsStore: SettingsStore,
+    clock: any Clock<Duration> = ContinuousClock(),
+    now: @escaping @MainActor () -> Date = { Date() },
     makeDockTracker: (@escaping @MainActor (OverlayPresentation) -> Void) -> any DockTracking
   ) {
     self.battery = battery
     self.overlay = overlay
     self.readsAccessibilityGrant = readsAccessibilityGrant
     self.settingsStore = settingsStore
+    self.clock = clock
+    self.now = now
     let settings = settingsStore.load()
     self.settings = settings
     // Before `onPhaseChange` is set: nobody has seen the state the default thresholds gave.
@@ -119,8 +127,13 @@ final class AppCoordinator {
       object: nil,
       queue: .main
     ) { [weak self] _ in
-      MainActor.assumeIsolated { self?.battery.resync() }
+      MainActor.assumeIsolated {
+        // The clock or the time zone may have changed during sleep.
+        self?.refreshQuietHours()
+        self?.battery.resync()
+      }
     }
+    refreshQuietHours()
   }
 
   func startDockTracking() {
@@ -143,6 +156,9 @@ final class AppCoordinator {
       // The cat comes back in its current pose, without replaying what happened while it was off.
       overlay.show(mood(for: battery.session.tracker?.phase), animated: false)
     }
+    if settings.quietHours != previous.quietHours {
+      refreshQuietHours()
+    }
   }
 
   func logDockGeometry() {
@@ -163,11 +179,38 @@ final class AppCoordinator {
       crowdEffect.resynced(to: phase)
       return
     }
-    guard crowdEffect.phaseChanged(to: phase, isEnabled: settings.playsCrowdEffect) else { return }
+    guard
+      crowdEffect.phaseChanged(
+        to: phase,
+        isEnabled: settings.playsCrowdEffect,
+        quietHours: isQuiet
+      )
+    else { return }
     if overlay.playCrowdEffect() {
       Self.mascotLogger.notice(Self.waveMessage)
     } else {
       Self.mascotLogger.notice(Self.waveWithoutOverlayMessage)
+    }
+  }
+
+  // Holds the cat still or lets it move again as the quiet hours say now, then sleeps until they
+  // next start or end. No timer runs while quiet hours are off.
+  private func refreshQuietHours() {
+    let now = now()
+    let calendar = Calendar.autoupdatingCurrent
+    let isQuiet = settings.quietHours.contains(now, in: calendar)
+    if isQuiet != self.isQuiet {
+      self.isQuiet = isQuiet
+      Self.mascotLogger.notice(isQuiet ? Self.quietHoursBeganMessage : Self.quietHoursEndedMessage)
+      overlay.setQuiet(isQuiet)
+    }
+    quietHoursChange?.cancel()
+    guard let change = settings.quietHours.nextChange(after: now, in: calendar) else { return }
+    quietHoursChange = Task { [weak self, clock] in
+      guard (try? await clock.sleep(for: .seconds(change.timeIntervalSince(now)))) != nil else {
+        return
+      }
+      self?.refreshQuietHours()
     }
   }
 
@@ -200,6 +243,9 @@ extension AppCoordinator {
   static let waveWithoutOverlayMessage =
     "The whole Dock would nod off, but the overlay isn't showing"
 
+  static let quietHoursBeganMessage = "Quiet hours began: the cat holds still"
+  static let quietHoursEndedMessage = "Quiet hours ended"
+
   static func accessibilityMessage(isGranted: Bool) -> String {
     "Accessibility granted: \(isGranted)"
   }
@@ -211,7 +257,8 @@ extension AppCoordinator {
       thresholds.asleepBelow,
     ]
     return "Settings changed: thresholds \(percentages.map(String.init).joined(separator: "/")),"
-      + " cat shown: \(settings.showsMascot), crowd effect: \(settings.playsCrowdEffect)"
+      + " cat shown: \(settings.showsMascot), crowd effect: \(settings.playsCrowdEffect),"
+      + " quiet hours: \(settings.quietHours.isOn)"
   }
 
   static func dockGeometryMessage(_ geometry: DockGeometry) -> String {

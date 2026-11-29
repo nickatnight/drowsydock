@@ -122,6 +122,12 @@ The rules behind the window are automated (12.4 to 12.8); these rows check the w
 | 12.2 | Step Yawning below up until it reaches Drowsy below, then step it back down by one. | While the values aren't strictly descending, "Each value must be lower than the one above it." shows in red and Save is greyed out. Stepping back enables Save; nothing changes on the Dock until you click it. |
 | 12.3 | Change a level and click Save, turn off both switches, then quit DrowsyDock and open it again. Open Settings, click Reset to Defaults and turn both switches back on. | After the relaunch the window shows the saved level and both switches off, no cat is on the Dock, and the menu line uses the saved level. Reset brings back 50, 30, 20 and 10% at once and the cat returns. A `Settings changed:` line is logged for each change, with no times or other personal data. |
 
+### Quiet hours
+
+| # | Check | Expected |
+|---|---|---|
+| 13.1 | In Settings, turn Quiet hours on and set From to one minute from now and Until to a few minutes later. Pick 5% and watch the cat as From passes, then as Until passes. Then set From and Until to the same time. | The pickers are greyed out while the switch is off. As From passes, `Quiet hours began: the cat holds still` is logged and the snore stops in the asleep pose, "z"s and bubble shown still. Picking 25% then cuts to the yawning pose with no yawn. As Until passes, `Quiet hours ended` is logged and the snore resumes. With the same start and end, no quiet hours begin. |
+
 ### Launch at login
 
 `LaunchAtLogin` only reads and changes `SMAppService.mainApp`; macOS keeps the setting, so these rows need a real login. Remove the login item afterwards if you don't want it (turn the switch off, or System Settings ▸ General ▸ Login Items).
@@ -140,7 +146,7 @@ The rules behind the window are automated (12.4 to 12.8); these rows check the w
 | 3.17 | With the grant and the cat showing, open the menu, go to Debug ▸ Simulate battery, move up and down through the levels, then pick 5%. Open it again and pick 80%. | The submenus open and the highlight follows the pointer as in other menu-bar menus. The menu closes with its usual fade, and the cat starts its transition (10.4, 10.11) as the menu disappears. A harness that drove this same SwiftUI menu measured AppKit's own work when the menu closes at 34 to 58 ms of main-thread time whether or not the app did anything. DrowsyDock's part was under 10 ms on the first pick and under 1.5 ms after that, and it runs after menu tracking has ended. If the menu stutters anyway, repeat the picks while `sample DrowsyDock 10 1 -file menu.txt` runs and attach `menu.txt`. |
 | E.1 | Choose each Simulate battery level and Charging once, and look at the cat on the Dock for a few seconds each. | Each pose and its ambient behaviour look like the snapshots under `Tests/DrowsyDockTests/Snapshots/`, and nothing looks broken: no clipped ears, no stray shapes, the veil over the Dock. Once, after Charging then 5%, watch the wave: each dark square sits on its icon's artwork with no taller box above or below it (11.1; the snapshot draws its own fixture icons, so only the real Dock shows the fit). |
 
-That is 36 rows. Not runnable yet:
+That is 37 rows. Not runnable yet:
 
 | # | Check | Status |
 |---|---|---|
@@ -237,6 +243,11 @@ That is 36 rows. Not runnable yet:
 | 12.6 | Turn Show the cat off at 5%, pick 15%, then turn it on: the cat and the veil go, stay away through the change, and the cat comes back in the 15% pose without a nod-off | `AppCoordinatorTests.testTurningTheCatOffHidesTheCatAndTheVeilUntilItIsTurnedOnAgain`, `AppCoordinatorTests.testAppStartsWithTheCatHiddenWhenItWasTurnedOff` | – |
 | 12.7 | Turn the Dock nod-off switch off, then 15%, then 5%: no wave, the veil still fades in | `AppCoordinatorTests.testWithTheCrowdEffectOffFallingAsleepPlaysNoWave`, `CrowdEffectRuleTests` | – |
 | 12.8 | Quit and reopen the app: the saved levels and switches are back; values edited by hand with `defaults write` that are missing, of the wrong type or not descending load as the defaults | `AppCoordinatorTests.testTheAppStartsWithTheSavedThresholds`, `SettingsStoreTests` | – |
+| 13.2 | In quiet hours, pick 40%, then 25%, then 15%, then 5%: each pose shows at once with no transition, nothing plays between changes, the veil still shows, and no wave plays | `AppCoordinatorTests.testInQuietHoursChangesShowTheNewPoseAtOnceAndNothingPlays`, `AppCoordinatorTests.testOutsideQuietHoursTheCatBlinksAndYawns`, `AnimationDirectorTests.testQuietHoursShowEveryChangeAtOnce`, `AmbientScheduleTests.testInQuietHoursEveryStateHoldsItsPose`, `CrowdEffectRuleTests.testItNeverPlaysInQuietHours` | – |
+| 13.3 | Leave the cat snoring at 5% as quiet hours start, and until they end: the snore stops at the start and comes back at the end | `AppCoordinatorTests.testQuietHoursStopTheSnoreWhenTheyStartAndStartItAgainWhenTheyEnd` | – |
+| 13.4 | Turn quiet hours on during them, then off: the cat holds still at once, then moves again | `AppCoordinatorTests.testTurningQuietHoursOnDuringThemHoldsTheCatAtOnce` | – |
+| 13.5 | Sleep the Mac before quiet hours start and wake it during them: the cat holds still | `AppCoordinatorTests.testWakingFromSleepIntoQuietHoursHoldsTheCat` | – |
+| 13.6 | Quiet hours from 22:00 until 07:00: 22:00 is quiet, 07:00 isn't, the hours wrap past midnight, the same start and end mean none, and an end that daylight saving skips comes at the first minute after the gap | `QuietHoursTests`, `SettingsStoreTests.testSavedSettingsSurviveARelaunch` | – |
 | 15.3 | Wake the Mac at another level than it slept at: The cat jumps to that level's pose without a transition, even when that is less sleepy | `AppCoordinatorTests.testWakingFromSleepJumpsToTheBatterysStateWithoutATransition`, `AppCoordinatorTests.testAChangeOnBatteryAnimatesTheCat`, `BatterySessionTests.testAResyncDerivesAfreshEvenWhenThatIsLessSleepy` | – |
 | 15.4 | Wake the Mac below 10% after sleeping above it: The cat jumps to the asleep pose, the veil fades in as it always does (0.2 s), no wave plays, and none plays later in that discharge cycle | `AppCoordinatorTests.testWakingFromSleepIntoAsleepPlaysNoWaveAndUsesUpTheCycle`, `BatterySessionTests.testAResyncFromAwakeToAsleepGoesStraightToAsleep`, `CrowdEffectRuleTests.testAWakeResyncIntoAsleepDoesNotPlayIt` | – |
 | 15.5 | Wake the Mac on AC power after sleeping on battery: `Awake`, without the wake-up | `AppCoordinatorTests.testWakingFromSleepOnACPowerShowsAwakeWithoutTheWakeUp`, `BatterySessionTests.testAResyncOntoACPowerIsAwakeWithoutAWakeUp` | – |
@@ -257,7 +268,7 @@ These files import AppKit, SpriteKit, IOKit, SwiftUI or the Accessibility API, o
 |---|---|
 | `DrowsyDockApp`, `AppDelegate` | live `launch` (1.1 to 1.3) |
 | `MenuContent` | live `levels` and `battery` drive its real menu; manual 3.17, 12.1 |
-| `SettingsView` | `AppCoordinatorTests` for what each control applies (12.4 to 12.8); manual 12.1 to 12.3, 14.1 to 14.3 |
+| `SettingsView` | `AppCoordinatorTests` for what each control applies (12.4 to 12.8); manual 12.1 to 12.3, 13.1, 14.1 to 14.3 |
 | `LaunchAtLogin` | manual 14.1 to 14.3 |
 | `MenuBarGlyph` | `MenuBarGlyphTests`: a template image, its size and VoiceOver label, and a snapshot of the mark |
 | `AppCoordinator` | `AppCoordinatorTests`; manual 4.1 to 4.5, 15.1, 15.2 |

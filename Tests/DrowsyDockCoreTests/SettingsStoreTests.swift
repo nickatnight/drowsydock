@@ -31,13 +31,15 @@ final class SettingsStoreTests: XCTestCase {
     XCTAssertEqual(settings.thresholds, .default)
     XCTAssertTrue(settings.showsMascot)
     XCTAssertTrue(settings.playsCrowdEffect)
+    XCTAssertEqual(settings.quietHours, .default)
   }
 
   func testSavedSettingsSurviveARelaunch() throws {
     let saved = AppSettings(
       thresholds: try thresholds(60, 40, 15, 5),
       showsMascot: false,
-      playsCrowdEffect: false
+      playsCrowdEffect: false,
+      quietHours: try XCTUnwrap(QuietHours(isOn: true, start: 23 * 60, end: 6 * 60 + 30))
     )
     SettingsStore(defaults: defaults).save(saved)
 
@@ -90,5 +92,23 @@ final class SettingsStoreTests: XCTestCase {
 
     XCTAssertTrue(settings.showsMascot)
     XCTAssertTrue(settings.playsCrowdEffect)
+  }
+
+  func testStoredQuietHoursOutsideTheDayLoadAsTheDefault() {
+    defaults.set(true, forKey: "quietHoursOn")
+    defaults.set(23 * 60, forKey: "quietHoursStart")
+    defaults.set(24 * 60, forKey: "quietHoursEnd")
+
+    XCTAssertEqual(SettingsStore(defaults: defaults).load().quietHours, .default)
+  }
+
+  func testStoredQuietHoursWithAMissingTimeKeepTheDefaultTime() throws {
+    defaults.set(true, forKey: "quietHoursOn")
+    defaults.set(23 * 60, forKey: "quietHoursStart")
+
+    XCTAssertEqual(
+      SettingsStore(defaults: defaults).load().quietHours,
+      try XCTUnwrap(QuietHours(isOn: true, start: 23 * 60, end: 7 * 60))
+    )
   }
 }

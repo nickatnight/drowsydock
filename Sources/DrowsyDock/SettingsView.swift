@@ -63,6 +63,21 @@ struct SettingsView: View {
         Toggle("Nod off the whole Dock as the cat falls asleep", isOn: setting(\.playsCrowdEffect))
       }
 
+      Section {
+        Toggle("Quiet hours", isOn: setting(\.quietHours.isOn))
+        Group {
+          DatePicker("From", selection: quietTime(\.start), displayedComponents: .hourAndMinute)
+          DatePicker("Until", selection: quietTime(\.end), displayedComponents: .hourAndMinute)
+        }
+        .disabled(!coordinator.settings.quietHours.isOn)
+      } footer: {
+        Text(
+          "The cat holds still: it changes pose without animating, and the Dock doesn't nod off."
+            + " The same start and end time means no quiet hours."
+        )
+        .foregroundStyle(.secondary)
+      }
+
       Section("Login") {
         Toggle(
           "Open DrowsyDock at login",
@@ -118,6 +133,30 @@ struct SettingsView: View {
     var settings = coordinator.settings
     edit(&settings)
     coordinator.apply(settings)
+  }
+
+  // A time of day as a date today, which is all a DatePicker showing hours and minutes needs.
+  private func quietTime(_ keyPath: KeyPath<QuietHours, Int>) -> Binding<Date> {
+    Binding(
+      get: {
+        let minute = coordinator.settings.quietHours[keyPath: keyPath]
+        return Calendar.current.date(
+          bySettingHour: minute / 60, minute: minute % 60, second: 0, of: Date()) ?? Date()
+      },
+      set: { date in
+        let time = Calendar.current.dateComponents([.hour, .minute], from: date)
+        let minute = (time.hour ?? 0) * 60 + (time.minute ?? 0)
+        let current = coordinator.settings.quietHours
+        guard
+          let quietHours = QuietHours(
+            isOn: current.isOn,
+            start: keyPath == \.start ? minute : current.start,
+            end: keyPath == \.end ? minute : current.end
+          )
+        else { return }
+        change { $0.quietHours = quietHours }
+      }
+    )
   }
 
   private func setting(_ keyPath: WritableKeyPath<AppSettings, Bool>) -> Binding<Bool> {

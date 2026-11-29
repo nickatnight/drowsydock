@@ -75,13 +75,14 @@ While the Mac runs on battery, the cat follows the percentage:
 - **Battery levels**: the four percentages in the table above. Each must be lower than the one above it, and Save stays greyed out until they are. A saved change applies at once, even if that makes the cat less sleepy. **Reset to Defaults** puts back 50, 30, 20 and 10%.
 - **Show the cat**: off hides the cat, the veil and the wave.
 - **Nod off the whole Dock as the cat falls asleep**: the wave above.
+- **Quiet hours**: from a start time until an end time each day, wrapping past midnight, the cat holds still. It changes pose without animating, doesn't blink, yawn or snore, and the Dock doesn't nod off. Off by default, set to 22:00 until 07:00.
 - **Open DrowsyDock at login**: macOS keeps this one, in System Settings ▸ General ▸ Login Items. It works once DrowsyDock is in your Applications folder, and macOS may ask you to allow it there first.
 
 ## Your data
 
 DrowsyDock keeps its settings in `~/Library/Preferences/app.drowsydock.DrowsyDock.plist`, through macOS's user defaults. It writes no other files in normal use. macOS keeps the Accessibility grant.
 
-- It logs to the unified log under the subsystem `app.drowsydock.DrowsyDock`: the battery line when it changes, when the Mac wakes from sleep, the Accessibility grant, the Dock's frames, when the overlay shows or hides, when the wave plays, each settings change, and errors. Reading it with `log stream` needs an administrator account.
+- It logs to the unified log under the subsystem `app.drowsydock.DrowsyDock`: the battery line when it changes, when the Mac wakes from sleep, the Accessibility grant, the Dock's frames, when the overlay shows or hides, when the wave plays, each settings change, when quiet hours begin and end, and errors. Reading it with `log stream` needs an administrator account.
 - Launched with `--qa-log`, it also appends every log line to `~/Library/Logs/DrowsyDock/qa.log`. Only your account can read the file, and it starts over rather than grow past 1 MiB. Delete it whenever you like.
 
 ## Development

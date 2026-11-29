@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Anyone can change the stored values with `defaults write`, so `load()` checks them: a value
 /// that is missing, of the wrong type or, for the thresholds, not strictly descending in 1...99
-/// loads as its default.
+/// loads as its default. Quiet hours with a time outside the day load as the default.
 public struct SettingsStore {
   // The keys are the stored format: renaming one loses what users saved under it.
   private enum Key {
@@ -14,6 +14,9 @@ public struct SettingsStore {
     static let asleepBelow = "asleepBelow"
     static let showsMascot = "showsMascot"
     static let playsCrowdEffect = "playsCrowdEffect"
+    static let quietHoursOn = "quietHoursOn"
+    static let quietHoursStart = "quietHoursStart"
+    static let quietHoursEnd = "quietHoursEnd"
   }
 
   private let defaults: UserDefaults
@@ -32,7 +35,8 @@ public struct SettingsStore {
       thresholds: storedThresholds ?? fallback.thresholds,
       showsMascot: defaults.object(forKey: Key.showsMascot) as? Bool ?? fallback.showsMascot,
       playsCrowdEffect: defaults.object(forKey: Key.playsCrowdEffect) as? Bool
-        ?? fallback.playsCrowdEffect
+        ?? fallback.playsCrowdEffect,
+      quietHours: storedQuietHours ?? fallback.quietHours
     )
   }
 
@@ -46,6 +50,18 @@ public struct SettingsStore {
     defaults.set(settings.thresholds.asleepBelow, forKey: Key.asleepBelow)
     defaults.set(settings.showsMascot, forKey: Key.showsMascot)
     defaults.set(settings.playsCrowdEffect, forKey: Key.playsCrowdEffect)
+    defaults.set(settings.quietHours.isOn, forKey: Key.quietHoursOn)
+    defaults.set(settings.quietHours.start, forKey: Key.quietHoursStart)
+    defaults.set(settings.quietHours.end, forKey: Key.quietHoursEnd)
+  }
+
+  private var storedQuietHours: QuietHours? {
+    let fallback = QuietHours.default
+    return QuietHours(
+      isOn: defaults.object(forKey: Key.quietHoursOn) as? Bool ?? fallback.isOn,
+      start: defaults.object(forKey: Key.quietHoursStart) as? Int ?? fallback.start,
+      end: defaults.object(forKey: Key.quietHoursEnd) as? Int ?? fallback.end
+    )
   }
 
   private var storedThresholds: Thresholds? {
