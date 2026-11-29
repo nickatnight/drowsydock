@@ -47,7 +47,6 @@ final class SettingsStoreTests: XCTestCase {
     XCTAssertEqual(SettingsStore(defaults: relaunched).load(), saved)
   }
 
-  // Anyone can edit the stored values with `defaults write`, so they are checked on the way in.
   func testStoredThresholdsThatAreNotDescendingLoadAsTheDefaults() {
     defaults.set(50, forKey: "drowsyBelow")
     defaults.set(30, forKey: "yawningBelow")

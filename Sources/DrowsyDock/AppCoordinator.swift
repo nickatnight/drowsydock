@@ -94,7 +94,6 @@ final class AppCoordinator {
     self.now = now
     let settings = settingsStore.load()
     self.settings = settings
-    // Before `onPhaseChange` is set: nobody has seen the state the default thresholds gave.
     battery.setThresholds(settings.thresholds)
     isAccessibilityGranted = readsAccessibilityGrant()
     crowdEffect = CrowdEffectRule(startingIn: battery.session.tracker?.phase)
@@ -128,7 +127,6 @@ final class AppCoordinator {
       queue: .main
     ) { [weak self] _ in
       MainActor.assumeIsolated {
-        // The clock or the time zone may have changed during sleep.
         self?.refreshQuietHours()
         self?.battery.resync()
       }
@@ -144,7 +142,6 @@ final class AppCoordinator {
     AccessibilityPermission.requestAndOpenSettings()
   }
 
-  /// Saves `settings` and applies them at once.
   func apply(_ settings: AppSettings) {
     let previous = self.settings
     guard settings != previous else { return }
@@ -153,7 +150,6 @@ final class AppCoordinator {
     Self.settingsLogger.notice(Self.settingsMessage(settings))
     battery.setThresholds(settings.thresholds)
     if settings.showsMascot != previous.showsMascot {
-      // The cat comes back in its current pose, without replaying what happened while it was off.
       overlay.show(mood(for: battery.session.tracker?.phase), animated: false)
     }
     if settings.quietHours != previous.quietHours {
@@ -193,8 +189,6 @@ final class AppCoordinator {
     }
   }
 
-  // Holds the cat still or lets it move again as the quiet hours say now, then sleeps until they
-  // next start or end. No timer runs while quiet hours are off.
   private func refreshQuietHours() {
     let now = now()
     let calendar = Calendar.autoupdatingCurrent

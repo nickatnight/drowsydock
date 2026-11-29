@@ -45,7 +45,6 @@ final class MascotOverlay {
     update(animated: animated)
   }
 
-  /// Holds the cat still while quiet hours are on. See `MascotScene.setQuiet(_:)`.
   func setQuiet(_ isQuiet: Bool) {
     catScene.setQuiet(isQuiet)
   }

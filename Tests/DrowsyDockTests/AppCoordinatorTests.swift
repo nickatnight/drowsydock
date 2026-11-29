@@ -119,7 +119,6 @@ final class AppCoordinatorTests: XCTestCase {
     )
   }
 
-  // A day without a daylight saving change, in the test's own time zone, as the app reads it.
   private func time(_ hour: Int, _ minute: Int, nextDay: Bool = false) -> Date {
     let day = DateComponents(
       year: 2026, month: 6, day: nextDay ? 16 : 15, hour: hour, minute: minute)

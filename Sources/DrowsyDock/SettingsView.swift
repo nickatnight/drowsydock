@@ -3,8 +3,6 @@ import Combine
 import DrowsyDockCore
 import SwiftUI
 
-/// The Settings window. The switches apply at once; the thresholds apply on Save, which stays
-/// disabled until the four values are strictly descending.
 struct SettingsView: View {
   let coordinator: AppCoordinator
 
@@ -16,7 +14,6 @@ struct SettingsView: View {
 
   private var saved: Thresholds { coordinator.settings.thresholds }
 
-  // `nil` while the values aren't strictly descending, so an invalid draft can't be saved.
   private var draft: Thresholds? {
     Thresholds(
       drowsyBelow: drowsyBelow,
@@ -106,7 +103,6 @@ struct SettingsView: View {
       edit(saved)
       launchAtLogin.refresh()
     }
-    // The user may have approved or removed the login item in System Settings meanwhile.
     .onReceive(Self.appBecameActive) { _ in
       launchAtLogin.refresh()
     }
@@ -135,7 +131,6 @@ struct SettingsView: View {
     coordinator.apply(settings)
   }
 
-  // A time of day as a date today, which is all a DatePicker showing hours and minutes needs.
   private func quietTime(_ keyPath: KeyPath<QuietHours, Int>) -> Binding<Date> {
     Binding(
       get: {

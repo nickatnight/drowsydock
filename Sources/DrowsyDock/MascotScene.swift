@@ -74,12 +74,9 @@ final class MascotScene: SKScene, HostedScene {
     }
   }
 
-  /// In quiet hours the cat holds its pose: changes cut, and nothing plays between them. Starting
-  /// them stops whatever plays, at the newest pose; ending them starts the ambient behaviour again.
   func setQuiet(_ isQuiet: Bool) {
     guard isQuiet != self.isQuiet else { return }
     self.isQuiet = isQuiet
-    // A hidden cat runs nothing, and `setActive(true)` asks the schedule again.
     guard isActive else { return }
     if isQuiet, let target = director.target {
       perform(director.jump(to: target))
