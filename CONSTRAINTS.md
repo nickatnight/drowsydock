@@ -44,7 +44,7 @@ Last reviewed: 2026-11-16. Earlier measurements and the reasons behind each chan
 | Coverage, `DrowsyDockCore` | Lines 399/399, regions 200/200, functions 66/66, measured at the merge of job 005a (476 tests) with the `check.sh task` profile; the other rows are still at `cea7bcd`. The `StatusLine` region that couldn't be reached went with the tracker's `.noBattery` phase. | must not fall |
 | Coverage, `LiveQAKit` | Lines 395/399, functions 82/86 | must not fall |
 | Coverage, `MirroredLogger` | Lines 26/27, functions 8/9 | must not fall |
-| Release binary size | 1,482,336 bytes, universal (arm64 728,672, x86_64 730,320). The binary keeps its symbol table; stripping it in `bundle.sh` would shrink it if size ever matters. | ≤ 20% growth without a stated reason |
+| Release binary size | 1,931,616 bytes, universal (arm64 964,960, x86_64 939,776), measured at `170deff`, the commit before the one that records it. The step up from 1,482,336 at `cea7bcd` is SwiftUI's code for the Settings window (job 005b). The binary keeps its symbol table; stripping it in `bundle.sh` would shrink it if size ever matters. | ≤ 20% growth without a stated reason |
 | Mascot CPU, test harness | `asleep` loop at 12 fps: 2.51–2.55% (on battery). `awake`: about 0.2%. Leaves out the menu-bar app and the Dock window; the Idle CPU row is the real check. | must not grow |
 
 ## Not applicable
