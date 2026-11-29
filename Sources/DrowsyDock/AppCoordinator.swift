@@ -135,7 +135,6 @@ final class AppCoordinator {
     let clockChanges: [Notification.Name] = [.NSSystemClockDidChange, .NSSystemTimeZoneDidChange]
     clockObservers = clockChanges.map { change in
       systemNotifications.addObserver(forName: change, object: nil, queue: .main) { [weak self] _ in
-        // Foundation drops its cached time zone on this notification too, in no set order.
         NSTimeZone.resetSystemTimeZone()
         MainActor.assumeIsolated { self?.checkQuietHours() }
       }
@@ -198,7 +197,6 @@ final class AppCoordinator {
     }
   }
 
-  // Applies the quiet hours as they are now and checks again when they next start or end.
   private func checkQuietHours() {
     let now = now()
     let calendar = Calendar.autoupdatingCurrent

@@ -6,7 +6,6 @@ import Foundation
 /// that is missing, of the wrong type or, for the thresholds, not strictly descending in 1...99
 /// loads as its default. Quiet hours with a time outside the day load as the default.
 public struct SettingsStore {
-  // The keys are the stored format: renaming one loses what users saved under it.
   private enum Key {
     static let drowsyBelow = "drowsyBelow"
     static let yawningBelow = "yawningBelow"

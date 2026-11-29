@@ -61,7 +61,6 @@ final class LaunchAtLogin {
     refresh()
   }
 
-  // Never the error's text: it can name the app's path, which holds the user's name.
   static func redacted(_ error: any Error) -> String {
     let error = error as NSError
     return "\(error.domain) \(error.code)"

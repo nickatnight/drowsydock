@@ -65,7 +65,6 @@ final class MascotScene: SKScene, HostedScene {
     updatePlayback()
   }
 
-  /// In quiet hours the cat holds its pose: changes cut, and nothing plays between them.
   func setQuiet(_ isQuiet: Bool) {
     guard isQuiet != self.isQuiet else { return }
     self.isQuiet = isQuiet
@@ -78,8 +77,6 @@ final class MascotScene: SKScene, HostedScene {
 
   // MARK: - Playback
 
-  // Stops or starts what plays to match `isActive` and `isQuiet`, whichever changed. Hiding the
-  // cat stops a loop without its pose's "z"s, so a cat that may not move gets its whole pose back.
   private func updatePlayback() {
     if !isActive {
       if director.isAnimating, let target = director.target {

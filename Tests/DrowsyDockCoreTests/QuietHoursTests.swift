@@ -5,7 +5,6 @@ final class QuietHoursTests: XCTestCase {
   private var calendar = Calendar(identifier: .gregorian)
 
   override func setUpWithError() throws {
-    // Berlin, for a daylight saving change to test against.
     calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Berlin"))
   }
 
