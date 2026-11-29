@@ -80,15 +80,18 @@ struct SettingsView: View {
           "Open DrowsyDock at login",
           isOn: Binding(get: { launchAtLogin.isOn }, set: { launchAtLogin.setOn($0) })
         )
-        if launchAtLogin.status == .awaitingApproval {
+        switch launchAtLogin.status {
+        case .awaitingApproval:
           Text("macOS needs your approval in System Settings ▸ General ▸ Login Items.")
             .foregroundStyle(.secondary)
           Button("Open Login Items Settings…") {
             launchAtLogin.openLoginItemsSettings()
           }
-        } else if launchAtLogin.status == .unavailable {
+        case .unavailable:
           Text("macOS can't find DrowsyDock to open it at login.")
             .foregroundStyle(.secondary)
+        case .on, .off:
+          EmptyView()
         }
         if !launchAtLogin.isInApplicationsFolder {
           Text("Move DrowsyDock to your Applications folder first, so macOS can find it at login.")
@@ -139,8 +142,9 @@ struct SettingsView: View {
           bySettingHour: minute / 60, minute: minute % 60, second: 0, of: Date()) ?? Date()
       },
       set: { date in
-        let time = Calendar.current.dateComponents([.hour, .minute], from: date)
-        let minute = (time.hour ?? 0) * 60 + (time.minute ?? 0)
+        let calendar = Calendar.current
+        let minute =
+          calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
         let current = coordinator.settings.quietHours
         guard
           let quietHours = QuietHours(

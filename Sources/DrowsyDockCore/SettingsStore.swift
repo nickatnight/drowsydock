@@ -33,9 +33,8 @@ public struct SettingsStore {
     let fallback = AppSettings()
     return AppSettings(
       thresholds: storedThresholds ?? fallback.thresholds,
-      showsMascot: defaults.object(forKey: Key.showsMascot) as? Bool ?? fallback.showsMascot,
-      playsCrowdEffect: defaults.object(forKey: Key.playsCrowdEffect) as? Bool
-        ?? fallback.playsCrowdEffect,
+      showsMascot: stored(Key.showsMascot) ?? fallback.showsMascot,
+      playsCrowdEffect: stored(Key.playsCrowdEffect) ?? fallback.playsCrowdEffect,
       quietHours: storedQuietHours ?? fallback.quietHours
     )
   }
@@ -58,18 +57,18 @@ public struct SettingsStore {
   private var storedQuietHours: QuietHours? {
     let fallback = QuietHours.default
     return QuietHours(
-      isOn: defaults.object(forKey: Key.quietHoursOn) as? Bool ?? fallback.isOn,
-      start: defaults.object(forKey: Key.quietHoursStart) as? Int ?? fallback.start,
-      end: defaults.object(forKey: Key.quietHoursEnd) as? Int ?? fallback.end
+      isOn: stored(Key.quietHoursOn) ?? fallback.isOn,
+      start: stored(Key.quietHoursStart) ?? fallback.start,
+      end: stored(Key.quietHoursEnd) ?? fallback.end
     )
   }
 
   private var storedThresholds: Thresholds? {
     guard
-      let drowsyBelow = defaults.object(forKey: Key.drowsyBelow) as? Int,
-      let yawningBelow = defaults.object(forKey: Key.yawningBelow) as? Int,
-      let noddingOffBelow = defaults.object(forKey: Key.noddingOffBelow) as? Int,
-      let asleepBelow = defaults.object(forKey: Key.asleepBelow) as? Int
+      let drowsyBelow: Int = stored(Key.drowsyBelow),
+      let yawningBelow: Int = stored(Key.yawningBelow),
+      let noddingOffBelow: Int = stored(Key.noddingOffBelow),
+      let asleepBelow: Int = stored(Key.asleepBelow)
     else { return nil }
     return Thresholds(
       drowsyBelow: drowsyBelow,
@@ -77,5 +76,11 @@ public struct SettingsStore {
       noddingOffBelow: noddingOffBelow,
       asleepBelow: asleepBelow
     )
+  }
+
+  // `nil` for a value of another type: `integer(forKey:)` and `bool(forKey:)` would turn "60" or
+  // "no" into a number or a switch.
+  private func stored<Value>(_ key: String) -> Value? {
+    defaults.object(forKey: key) as? Value
   }
 }
