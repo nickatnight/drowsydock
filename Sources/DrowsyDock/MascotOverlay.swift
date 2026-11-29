@@ -45,6 +45,10 @@ final class MascotOverlay {
     update(animated: animated)
   }
 
+  func setQuiet(_ isQuiet: Bool) {
+    catScene.setQuiet(isQuiet)
+  }
+
   /// Plays the crowd effect over the Dock's icons. Returns `false`, playing nothing, when the
   /// overlay isn't fully shown, because nobody would see it, or when the Dock's frames leave no
   /// usable window frame for it.

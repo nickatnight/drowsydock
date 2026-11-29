@@ -228,9 +228,10 @@ final class QALogFileTests: XCTestCase {
     let power = FakePowerSource(BatteryReading(clampingPercentage: 46, powerState: .discharging))
     let tracker = FakeDockTracker()
     let coordinator = AppCoordinator(
-      battery: BatteryMonitor(source: power, clock: TestClock()),
+      makeBattery: { BatteryMonitor(source: power, clock: TestClock(), thresholds: $0) },
       overlay: MascotOverlay(catScene: MascotScene(clock: TestClock())),
       readsAccessibilityGrant: { true },
+      settingsStore: scratchSettings().store,
       makeDockTracker: { onPresentationChange in
         tracker.onPresentationChange = onPresentationChange
         return tracker

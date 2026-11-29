@@ -35,12 +35,17 @@ final class QALogMessageTests: XCTestCase {
   private func coordinator(showing presentation: OverlayPresentation) -> AppCoordinator {
     let tracker = FakeDockTracker()
     let coordinator = AppCoordinator(
-      battery: BatteryMonitor(
-        source: FakePowerSource(BatteryReading(clampingPercentage: 46, powerState: .discharging)),
-        clock: TestClock()
-      ),
+      makeBattery: { thresholds in
+        BatteryMonitor(
+          source: FakePowerSource(
+            BatteryReading(clampingPercentage: 46, powerState: .discharging)),
+          clock: TestClock(),
+          thresholds: thresholds
+        )
+      },
       overlay: MascotOverlay(catScene: MascotScene(clock: TestClock())),
       readsAccessibilityGrant: { true },
+      settingsStore: scratchSettings().store,
       makeDockTracker: { onPresentationChange in
         tracker.onPresentationChange = onPresentationChange
         return tracker

@@ -111,6 +111,32 @@ final class AmbientScheduleTests: XCTestCase {
     XCTAssertEqual(behaviour(for: .asleep), .loop(.snore))
   }
 
+  // MARK: - Quiet hours
+
+  func testInQuietHoursEveryStateHoldsItsPose() {
+    let states: [DrowsinessState] = [.awake, .drowsy, .yawning, .noddingOff, .asleep]
+    for state in states {
+      var generator = SplitMix64(seed: 1)
+      XCTAssertEqual(
+        AmbientSchedule.next(for: state, quietHours: true, using: &generator),
+        .hold,
+        "\(state)"
+      )
+    }
+  }
+
+  func testOutsideQuietHoursNoStateHoldsItsPose() {
+    let states: [DrowsinessState] = [.awake, .drowsy, .yawning, .noddingOff, .asleep]
+    for state in states {
+      var generator = SplitMix64(seed: 1)
+      XCTAssertNotEqual(
+        AmbientSchedule.next(for: state, quietHours: false, using: &generator),
+        .hold,
+        "\(state)"
+      )
+    }
+  }
+
   // MARK: - Determinism
 
   func testTheSameSeedGivesTheSameDelays() {

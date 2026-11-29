@@ -18,12 +18,15 @@ public enum AmbientBehaviour: Equatable, Sendable {
 
   /// Play the loop until the state changes.
   case loop(AmbientLoop)
+
+  /// Hold the pose still until the state or the quiet hours change.
+  case hold
 }
 
 /// Decides what the cat does between state changes, and when.
 ///
 /// Idle states play a short action after a random pause, so the scene can stay paused in
-/// between. Only `noddingOff` and `asleep` loop.
+/// between. Only `noddingOff` and `asleep` loop. In quiet hours every state holds its pose.
 public enum AmbientSchedule {
   private static let awakeBlinkSeconds = 8.0...20.0
 
@@ -34,8 +37,10 @@ public enum AmbientSchedule {
   /// Returns what the cat does next in `state`, drawing any pause from `generator`.
   public static func next(
     for state: DrowsinessState,
+    quietHours: Bool = false,
     using generator: inout some RandomNumberGenerator
   ) -> AmbientBehaviour {
+    guard !quietHours else { return .hold }
     switch state {
     case .awake:
       return .oneShot(.blink, after: pause(in: awakeBlinkSeconds, using: &generator))

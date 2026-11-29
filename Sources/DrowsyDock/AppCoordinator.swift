@@ -26,6 +26,11 @@ final class AppCoordinator {
     category: "mascot"
   )
 
+  private static let settingsLogger = MirroredLogger(
+    subsystem: LogSubsystem.app,
+    category: "settings"
+  )
+
   // macOS posts this, undocumented, whenever an app's Accessibility grant changes. It is a hint:
   // TCC may not report the new grant at once, so the grant is checked again a moment later.
   private static let accessibilityListChanged = Notification.Name("com.apple.accessibility.api")
@@ -33,15 +38,22 @@ final class AppCoordinator {
 
   let battery: BatteryMonitor
   private(set) var isAccessibilityGranted: Bool
+  private(set) var settings: AppSettings
 
   @ObservationIgnored let overlay: MascotOverlay
   @ObservationIgnored private var menuObserver: (any NSObjectProtocol)?
   @ObservationIgnored private var accessibilityObserver: (any NSObjectProtocol)?
   @ObservationIgnored private var wakeObserver: (any NSObjectProtocol)?
+  @ObservationIgnored private var clockObservers: [any NSObjectProtocol] = []
   @ObservationIgnored private var grantRecheck: Task<Void, Never>?
   @ObservationIgnored private let readsAccessibilityGrant: @MainActor () -> Bool
   @ObservationIgnored private let dockTracker: any DockTracking
   @ObservationIgnored private var crowdEffect: CrowdEffectRule
+  @ObservationIgnored private let settingsStore: SettingsStore
+  @ObservationIgnored private let clock: any Clock<Duration>
+  @ObservationIgnored private let now: @MainActor () -> Date
+  @ObservationIgnored private var isQuiet = false
+  @ObservationIgnored private var quietHoursCheck: Task<Void, Never>?
 
   convenience init(
     arguments: [String] = CommandLine.arguments,
@@ -51,9 +63,10 @@ final class AppCoordinator {
     // waits for.
     QALogFile.startIfRequested(by: arguments, in: qaLogFolder)
     self.init(
-      battery: BatteryMonitor(),
+      makeBattery: { BatteryMonitor(thresholds: $0) },
       overlay: MascotOverlay(),
       readsAccessibilityGrant: { AccessibilityPermission.isGranted },
+      settingsStore: SettingsStore(defaults: .standard),
       makeDockTracker: { onPresentationChange in
         DockTracker(
           spriteSize: MascotOverlay.spriteSize,
@@ -64,21 +77,31 @@ final class AppCoordinator {
   }
 
   init(
-    battery: BatteryMonitor,
+    makeBattery: (Thresholds) -> BatteryMonitor,
     overlay: MascotOverlay,
     readsAccessibilityGrant: @escaping @MainActor () -> Bool,
     workspaceNotifications: NotificationCenter = NSWorkspace.shared.notificationCenter,
+    systemNotifications: NotificationCenter = .default,
+    settingsStore: SettingsStore,
+    clock: any Clock<Duration> = ContinuousClock(),
+    now: @escaping @MainActor () -> Date = { Date() },
     makeDockTracker: (@escaping @MainActor (OverlayPresentation) -> Void) -> any DockTracking
   ) {
+    let settings = settingsStore.load()
+    self.settings = settings
+    let battery = makeBattery(settings.thresholds)
     self.battery = battery
     self.overlay = overlay
     self.readsAccessibilityGrant = readsAccessibilityGrant
+    self.settingsStore = settingsStore
+    self.clock = clock
+    self.now = now
     isAccessibilityGranted = readsAccessibilityGrant()
     crowdEffect = CrowdEffectRule(startingIn: battery.session.tracker?.phase)
     dockTracker = makeDockTracker { [overlay] presentation in
       overlay.present(presentation)
     }
-    overlay.show(battery.session.tracker?.phase.mood)
+    overlay.show(mood(for: battery.session.tracker?.phase))
     battery.onPhaseChange = { [weak self] phase, isResync in
       self?.batteryPhaseDidChange(phase, isResync: isResync)
     }
@@ -104,8 +127,19 @@ final class AppCoordinator {
       object: nil,
       queue: .main
     ) { [weak self] _ in
-      MainActor.assumeIsolated { self?.battery.resync() }
+      MainActor.assumeIsolated {
+        self?.applyQuietHoursAndScheduleNext()
+        self?.battery.resync()
+      }
     }
+    let clockChanges: [Notification.Name] = [.NSSystemClockDidChange, .NSSystemTimeZoneDidChange]
+    clockObservers = clockChanges.map { change in
+      systemNotifications.addObserver(forName: change, object: nil, queue: .main) { [weak self] _ in
+        NSTimeZone.resetSystemTimeZone()
+        MainActor.assumeIsolated { self?.applyQuietHoursAndScheduleNext() }
+      }
+    }
+    applyQuietHoursAndScheduleNext()
   }
 
   func startDockTracking() {
@@ -116,6 +150,21 @@ final class AppCoordinator {
     AccessibilityPermission.requestAndOpenSettings()
   }
 
+  func saveAndApply(_ settings: AppSettings) {
+    let previous = self.settings
+    guard settings != previous else { return }
+    self.settings = settings
+    settingsStore.save(settings)
+    Self.settingsLogger.notice(Self.settingsMessage(settings))
+    battery.setThresholds(settings.thresholds)
+    if settings.showsMascot != previous.showsMascot {
+      overlay.show(mood(for: battery.session.tracker?.phase), animated: false)
+    }
+    if settings.quietHours != previous.quietHours {
+      applyQuietHoursAndScheduleNext()
+    }
+  }
+
   func logDockGeometry() {
     do {
       Self.dockLogger.notice(Self.dockGeometryMessage(try DockReader.read()))
@@ -124,18 +173,49 @@ final class AppCoordinator {
     }
   }
 
+  private func mood(for phase: DrowsinessTracker.Phase?) -> MascotMood? {
+    settings.showsMascot ? phase?.mood : nil
+  }
+
   private func batteryPhaseDidChange(_ phase: DrowsinessTracker.Phase?, isResync: Bool) {
-    overlay.show(phase?.mood, animated: !isResync)
+    overlay.show(mood(for: phase), animated: !isResync)
     guard !isResync else {
       crowdEffect.resynced(to: phase)
       return
     }
-    guard crowdEffect.phaseChanged(to: phase) else { return }
+    guard
+      crowdEffect.phaseChanged(
+        to: phase,
+        isEnabled: settings.playsCrowdEffect,
+        quietHours: isQuiet
+      )
+    else { return }
     if overlay.playCrowdEffect() {
       Self.mascotLogger.notice(Self.waveMessage)
     } else {
       Self.mascotLogger.notice(Self.waveWithoutOverlayMessage)
     }
+  }
+
+  private func applyQuietHoursAndScheduleNext() {
+    let now = now()
+    let calendar = Calendar.autoupdatingCurrent
+    setQuiet(settings.quietHours.contains(now, in: calendar))
+    quietHoursCheck?.cancel()
+    guard let change = settings.quietHours.nextChange(after: now, in: calendar) else { return }
+    quietHoursCheck = Task { [weak self, clock] in
+      guard (try? await clock.sleep(for: .seconds(change.timeIntervalSince(now)))) != nil else {
+        return
+      }
+      self?.applyQuietHoursAndScheduleNext()
+    }
+  }
+
+  private func setQuiet(_ isQuiet: Bool) {
+    guard isQuiet != self.isQuiet else { return }
+    self.isQuiet = isQuiet
+    Self.mascotLogger.notice(isQuiet ? Self.quietHoursBeganMessage : Self.quietHoursEndedMessage)
+    overlay.setQuiet(isQuiet)
   }
 
   // Any process can post this notification, so this handler must never prompt or open System
@@ -167,8 +247,22 @@ extension AppCoordinator {
   static let waveWithoutOverlayMessage =
     "The whole Dock would nod off, but the overlay isn't showing"
 
+  static let quietHoursBeganMessage = "Quiet hours began: the cat holds still"
+  static let quietHoursEndedMessage = "Quiet hours ended"
+
   static func accessibilityMessage(isGranted: Bool) -> String {
     "Accessibility granted: \(isGranted)"
+  }
+
+  static func settingsMessage(_ settings: AppSettings) -> String {
+    let thresholds = settings.thresholds
+    let percentages = [
+      thresholds.drowsyBelow, thresholds.yawningBelow, thresholds.noddingOffBelow,
+      thresholds.asleepBelow,
+    ]
+    return "Settings changed: thresholds \(percentages.map(String.init).joined(separator: "/")),"
+      + " cat shown: \(settings.showsMascot), crowd effect: \(settings.playsCrowdEffect),"
+      + " quiet hours: \(settings.quietHours.isOn)"
   }
 
   static func dockGeometryMessage(_ geometry: DockGeometry) -> String {

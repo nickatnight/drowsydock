@@ -5,6 +5,8 @@ import SwiftUI
 struct MenuContent: View {
   let coordinator: AppCoordinator
 
+  @Environment(\.openSettings) private var openSettings
+
   private var monitor: BatteryMonitor { coordinator.battery }
 
   var body: some View {
@@ -19,6 +21,13 @@ struct MenuContent: View {
     }
 
     Divider()
+
+    Button("Settings…") {
+      // An agent app isn't active, so its Settings window would open behind the front app.
+      NSApplication.shared.activate()
+      openSettings()
+    }
+    .keyboardShortcut(",")
 
     Menu("Debug") {
       Picker("Simulate battery", selection: simulation) {

@@ -14,6 +14,7 @@ final class MascotScene: SKScene, HostedScene {
   private(set) var director = AnimationDirector()
   private var facing = DockPerch.Facing.left
   private var isActive = false
+  private var isQuiet = false
   private var isPlayingGestureOrLoop = false
   private var nextGesture: Task<Void, Never>?
   // Bumped whenever running work stops. SpriteKit can deliver a completion after its action was
@@ -48,7 +49,7 @@ final class MascotScene: SKScene, HostedScene {
     }
     // A resync after sleep jumps, as a hidden cat does: nobody watched the battery change.
     if isActive, animated {
-      if let step = director.request(mood) {
+      if let step = director.request(mood, quietHours: isQuiet) {
         perform(step)
       }
     } else if mood != director.target {
@@ -61,20 +62,38 @@ final class MascotScene: SKScene, HostedScene {
   func setActive(_ isActive: Bool) {
     guard isActive != self.isActive else { return }
     self.isActive = isActive
-    if isActive {
-      redraw()
-      startAmbient()
-    } else {
+    updatePlayback()
+  }
+
+  func setQuiet(_ isQuiet: Bool) {
+    guard isQuiet != self.isQuiet else { return }
+    self.isQuiet = isQuiet
+    updatePlayback()
+  }
+
+  var needsAnotherFrame: Bool {
+    isPlayingGestureOrLoop || director.isAnimating
+  }
+
+  // MARK: - Playback
+
+  private func updatePlayback() {
+    if !isActive {
       if director.isAnimating, let target = director.target {
         perform(director.jump(to: target))
       }
       stopEverything(before: nil)
       host?.isPaused = true
+    } else if isQuiet, let target = director.target {
+      holdStillWithTheZsRestored(in: target)
+    } else {
+      redraw()
+      startAmbient()
     }
   }
 
-  var needsAnotherFrame: Bool {
-    isPlayingGestureOrLoop || director.isAnimating
+  private func holdStillWithTheZsRestored(in target: MascotMood) {
+    perform(director.jump(to: target))
   }
 
   // MARK: - Transitions
@@ -97,7 +116,7 @@ final class MascotScene: SKScene, HostedScene {
   }
 
   private func animationFinished() {
-    if let next = director.finishAnimation() {
+    if let next = director.finishAnimation(quietHours: isQuiet) {
       perform(next)
     } else {
       redraw()
@@ -113,7 +132,7 @@ final class MascotScene: SKScene, HostedScene {
     guard isActive, !director.isAnimating, case .drowsiness(let state) = director.shown else {
       return
     }
-    switch AmbientSchedule.next(for: state, using: &generator) {
+    switch AmbientSchedule.next(for: state, quietHours: isQuiet, using: &generator) {
     case .oneShot(let gesture, let pause):
       nextGesture = Task { [weak self, generation, clock] in
         guard (try? await clock.sleep(for: pause)) != nil, !Task.isCancelled else { return }
@@ -124,6 +143,8 @@ final class MascotScene: SKScene, HostedScene {
       isPlayingGestureOrLoop = true
       cat.loop(loop)
       run(atFramesPerSecond: Self.loopFramesPerSecond)
+    case .hold:
+      break
     }
   }
 

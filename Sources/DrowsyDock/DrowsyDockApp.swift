@@ -11,5 +11,9 @@ struct DrowsyDockApp: App {
       Image(nsImage: MenuBarGlyph.image())
         .accessibilityLabel(MenuBarGlyph.accessibilityDescription)
     }
+
+    Settings {
+      SettingsView(coordinator: appDelegate.coordinator)
+    }
   }
 }

@@ -12,7 +12,7 @@
   <p><img src="docs/readme/banner.svg" width="900" alt="Animated illustration: DrowsyDock's apricot cat sits at the right end of a Dock, next to a battery gauge with marks at 10, 20, 30 and 50. The battery drains from 80% to 40%, 25%, 15% and 5%, and the cat goes from awake to drowsy, yawning, nodding off and asleep while the menu's status line follows. As the cat falls asleep, a grey veil covers the Dock and a wave runs along it: each icon dims and puffs a 'z'. Then a charger plugs in, the battery turns green, the cat wakes with a stretch and sparkles, and the battery charges back to 80%."></p>
 </div>
 
-**Status:** The cat, Dock tracking and the overlay work. Settings come next. The release script is ready, and signed, notarized downloads start once Emgee Labs LLC's Developer ID is set up. Until then you build it yourself, and builds are ad-hoc signed.
+**Status:** The cat, Dock tracking, the overlay and Settings work. The release script is ready, and signed, notarized downloads start once Emgee Labs LLC's Developer ID is set up. Until then you build it yourself, and builds are ad-hoc signed.
 
 ## Requirements
 
@@ -56,7 +56,7 @@ While the Mac runs on battery, the cat follows the percentage:
 
 - During one discharge the cat only gets sleepier. If the percentage goes back up, it stays as sleepy as it was.
 - Plug in the charger and it wakes up with a stretch and a sparkle, then stays awake at any percentage while the Mac is on power. Unplug and it takes the state of the current percentage.
-- The first time the cat falls asleep in a discharge, the whole Dock nods off: a wave runs along the Dock, and each icon dims for 0.3 s and puffs a "z". The wave takes at most 4 s. It plays once per discharge and can play again after the charger has been plugged in. It doesn't play when the app starts below 10%.
+- The first time the cat falls asleep in a discharge, the whole Dock nods off: a wave runs along the Dock, and each icon dims for 0.3 s and puffs a "z". The wave takes at most 4 s. It plays once per discharge and can play again after the charger has been plugged in. It doesn't play when the app starts below 10%, when it is turned off in Settings, while the cat is turned off, or during quiet hours, and each of those uses up that discharge's wave.
 - When the Mac wakes from sleep, the cat takes the state of the current percentage at once, with no animation, because the battery may have charged while the Mac slept. On power it is awake, without the wake-up. Waking below 10% plays no wave, and the wave doesn't play later in that discharge either.
 - On a bottom Dock the cat sits on the last icon. On a left or right Dock it sits at the top end, facing into the screen. It hides while an auto-hidden Dock is off screen, and fades out while the Dock magnifies or the pointer is on the icon under it, so you can read that icon's label. Clicks go through it to the Dock.
 - On a Mac without a battery there is no cat, and the menu says No battery detected.
@@ -65,15 +65,24 @@ While the Mac runs on battery, the cat follows the percentage:
 
 - The battery line, for example `63% · Discharging · Drowsy`, with `· Low Power` added while Low Power Mode is on.
 - **Grant Accessibility…**, or **Accessibility: Granted** once it is.
+- **Settings…** (⌘,): see below.
 - **Debug ▸ Simulate battery**: Real, 80%, 40%, 25%, 15%, 5%, Charging or No battery, to see every state without draining the battery.
 - **Debug ▸ Log Dock geometry**: writes the Dock's frames and the cat's perch to the log.
 - **Quit DrowsyDock** (⌘Q).
 
+## Settings
+
+- **Battery levels**: the four percentages in the table above. Each must be lower than the one above it, and Save stays greyed out until they are. A saved change applies at once, even if that makes the cat less sleepy. **Reset to Defaults** puts back 50, 30, 20 and 10%.
+- **Show the cat**: off hides the cat, the veil and the wave.
+- **Nod off the whole Dock as the cat falls asleep**: the wave above.
+- **Quiet hours**: from a start time until an end time each day, wrapping past midnight, the cat holds still. It changes pose without animating, doesn't blink, yawn or snore, and the Dock doesn't nod off. Off by default, set to 22:00 until 07:00.
+- **Open DrowsyDock at login**: macOS keeps this one, in System Settings ▸ General ▸ Login Items. It works once DrowsyDock is in your Applications folder, and macOS may ask you to allow it there first.
+
 ## Your data
 
-DrowsyDock keeps no settings and writes no files in normal use. macOS keeps the Accessibility grant.
+DrowsyDock keeps its settings in `~/Library/Preferences/app.drowsydock.DrowsyDock.plist`, through macOS's user defaults. It writes no other files in normal use. macOS keeps the Accessibility grant.
 
-- It logs to the unified log under the subsystem `app.drowsydock.DrowsyDock`: the battery line when it changes, when the Mac wakes from sleep, the Accessibility grant, the Dock's frames, when the overlay shows or hides, when the wave plays, and errors. Reading it with `log stream` needs an administrator account.
+- It logs to the unified log under the subsystem `app.drowsydock.DrowsyDock`: the battery line when it changes, when the Mac wakes from sleep, the Accessibility grant, the Dock's frames, when the overlay shows or hides, when the wave plays, each settings change, when quiet hours begin and end, and errors. Reading it with `log stream` needs an administrator account.
 - Launched with `--qa-log`, it also appends every log line to `~/Library/Logs/DrowsyDock/qa.log`. Only your account can read the file, and it starts over rather than grow past 1 MiB. Delete it whenever you like.
 
 ## Development
