@@ -709,7 +709,7 @@ final class AppCoordinatorTests: XCTestCase {
     XCTAssertFalse(isSnoring(rig))
   }
 
-  func testAClockOrTimeZoneChangeWhileAwakeAppliesQuietHoursAtOnce() {
+  func testAClockChangeUnderEitherNotificationAppliesQuietHoursAtOnce() {
     let changes: [Notification.Name] = [.NSSystemClockDidChange, .NSSystemTimeZoneDidChange]
     for change in changes {
       let (store, _) = scratchSettings()
@@ -723,5 +723,25 @@ final class AppCoordinatorTests: XCTestCase {
 
       XCTAssertFalse(isSnoring(rig), "\(change.rawValue)")
     }
+  }
+
+  func testATimeZoneChangeIntoQuietHoursHoldsTheCatAtOnce() {
+    let previous = getenv("TZ").map { String(cString: $0) }
+    addTeardownBlock {
+      if let previous { setenv("TZ", previous, 1) } else { unsetenv("TZ") }
+      NSTimeZone.resetSystemTimeZone()
+    }
+    setenv("TZ", "UTC", 1)
+    NSTimeZone.resetSystemTimeZone()
+    let (store, _) = scratchSettings()
+    store.save(AppSettings(quietHours: night))
+    let rig = rig(battery: reading(5), settings: store, now: time(21, 0))
+    rig.tracker.present(shown)
+    XCTAssertTrue(isSnoring(rig))
+
+    setenv("TZ", "Asia/Dubai", 1)  // 21:00 UTC is 01:00 in Dubai, inside 22:00–07:00.
+    rig.system.post(name: .NSSystemTimeZoneDidChange, object: nil)
+
+    XCTAssertFalse(isSnoring(rig))
   }
 }
