@@ -6,16 +6,13 @@ let package = Package(
   name: "DrowsyDock",
   platforms: [.macOS(.v14)],
   products: [
-    .library(name: "DrowsyDock", targets: ["DrowsyDock"]),
-    .executable(name: "qa-helper", targets: ["qa-helper"]),
+    .library(name: "DrowsyDock", targets: ["DrowsyDock"])
   ],
   dependencies: [],
   targets: [
     .target(name: "DockOverlayKit"),
     .target(name: "DrowsyDockCore"),
     .target(name: "DrowsyDock", dependencies: ["DockOverlayKit", "DrowsyDockCore"]),
-    .target(name: "LiveQAKit"),
-    .executableTarget(name: "qa-helper", dependencies: ["DockOverlayKit", "LiveQAKit"]),
     .target(name: "DockOverlayKitTestSupport", dependencies: ["DockOverlayKit"]),
     .testTarget(
       name: "DockOverlayKitTests",
@@ -23,14 +20,9 @@ let package = Package(
     ),
     .testTarget(name: "DrowsyDockCoreTests", dependencies: ["DrowsyDockCore"]),
     .testTarget(
-      name: "LiveQAKitTests",
-      dependencies: ["DockOverlayKit", "DrowsyDockCore", "LiveQAKit"],
-      exclude: ["Fixtures"]
-    ),
-    .testTarget(
       name: "DrowsyDockTests",
       dependencies: [
-        "DockOverlayKit", "DockOverlayKitTestSupport", "DrowsyDock", "DrowsyDockCore", "LiveQAKit",
+        "DockOverlayKit", "DockOverlayKitTestSupport", "DrowsyDock", "DrowsyDockCore",
       ],
       exclude: ["Snapshots"]
     ),

@@ -277,8 +277,7 @@ public final class DockTracker {
 
 // MARK: - Log messages
 
-// scripts/qa-live.sh waits for these lines in the QA log (ADR 0020); QALogMessageTests checks its
-// patterns against them.
+// docs/manual-qa.md's steps tell you to look for these lines in the log.
 extension DockTracker {
   package static let dockRelaunched = "The Dock relaunched"
   package static let listDestroyed = "The Dock list was destroyed"

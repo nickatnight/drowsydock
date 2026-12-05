@@ -3,9 +3,9 @@ import os
 /// Writes each log line to the unified log and to `mirror`, from one call, so the two can't
 /// differ.
 ///
-/// Every line the app and this library log goes through a `MirroredLogger`. The app sets `mirror`
-/// at launch only when asked for a QA log (ADR 0020); otherwise a line goes to the unified log
-/// alone. Every message is public.
+/// Every line the app and this library log goes through a `MirroredLogger`. DrowsyDock sets no
+/// `mirror`, so its lines go to the unified log alone; tests set one to read them. Every message
+/// is public.
 @MainActor
 public struct MirroredLogger {
   /// A line's severity. Each level is the `Logger` method of the same name.

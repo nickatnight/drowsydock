@@ -55,13 +55,7 @@ final class AppCoordinator {
   @ObservationIgnored private var isQuiet = false
   @ObservationIgnored private var quietHoursCheck: Task<Void, Never>?
 
-  convenience init(
-    arguments: [String] = CommandLine.arguments,
-    qaLogFolder: URL? = QALogFile.folder
-  ) {
-    // First, so the file gets BatteryMonitor's "Started:" and the grant line, which the live script
-    // waits for.
-    QALogFile.startIfRequested(by: arguments, in: qaLogFolder)
+  convenience init() {
     self.init(
       makeBattery: { BatteryMonitor(thresholds: $0) },
       overlay: MascotOverlay(),
@@ -240,8 +234,7 @@ final class AppCoordinator {
 
 // MARK: - Log messages
 
-// scripts/qa-live.sh waits for these lines in the QA log (ADR 0020); QALogMessageTests checks its
-// patterns against them.
+// docs/manual-qa.md's steps tell you to look for these lines in the log.
 extension AppCoordinator {
   static let waveMessage = "The whole Dock nods off"
   static let waveWithoutOverlayMessage =

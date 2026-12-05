@@ -84,7 +84,6 @@ While the Mac runs on battery, the cat follows the percentage:
 DrowsyDock keeps its settings in `~/Library/Preferences/app.drowsydock.DrowsyDock.plist`, through macOS's user defaults. It writes no other files in normal use. macOS keeps the Accessibility grant.
 
 - It logs to the unified log under the subsystem `app.drowsydock.DrowsyDock`: the battery line when it changes, when the Mac wakes from sleep, the Accessibility grant, the Dock's frames, when the overlay shows or hides, when the wave plays, each settings change, when quiet hours begin and end, and errors. Reading it with `log stream` needs an administrator account.
-- Launched with `--qa-log`, it also appends every log line to `~/Library/Logs/DrowsyDock/qa.log`. Only your account can read the file, and it starts over rather than grow past 1 MiB. Delete it whenever you like.
 
 ## Development
 
@@ -96,20 +95,20 @@ DrowsyDock keeps its settings in `~/Library/Preferences/app.drowsydock.DrowsyDoc
 | `RECORD_SNAPSHOTS=1 swift test` | Rewrites the snapshot references, then fails on purpose |
 | `swift format lint --strict --recursive Sources Tests` | The format lint. `swift format --in-place --recursive Sources Tests` fixes most findings. |
 | `xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release -derivedDataPath build/dd build` | `build/dd/Build/Products/Release/DrowsyDock.app`, universal, signed ad hoc with the hardened runtime |
-| `scripts/check.sh fast` | Compile, format lint, the live QA script's checks, the release script's syntax and full-path calls, the floor rules from CONSTRAINTS.md, the QA row mapping, the README's links, banner and icon, and the secret scan. Run it after every edit. |
+| `scripts/check.sh fast` | Compile, format lint, the release script's syntax and full-path calls, the floor rules from CONSTRAINTS.md, the QA row mapping, the README's links, banner and icon, and the secret scan. Run it after every edit. |
 | `scripts/check.sh task` | `fast`, then the tests with coverage, the changed-line coverage gate against `$CHECK_BASE` (default `main`), the app built and signed by `xcodebuild`, and the release dry run. Run it before every commit. |
 | `scripts/release.sh --dry-run` | Archives the app into `build/release/DrowsyDock.xcarchive` ad hoc, checks its signature and writes `dist/DrowsyDock-<version>-dryrun.zip`, which is not for distribution. The real run, which signs with Developer ID and notarizes, is for the owner only ([docs/release.md](docs/release.md)). |
 | `scripts/readme/banner.sh` | Rebuilds `docs/readme/` (this page's banner and icon) from the snapshot references, `Resources/AppIcon.svg` and the values it reads from the app's Swift sources |
 
-To follow the log without an administrator account:
+To follow the log, from an administrator account:
 
 ```sh
-open build/dd/Build/Products/Release/DrowsyDock.app --args --qa-log && tail -F ~/Library/Logs/DrowsyDock/qa.log
+log stream --level debug --predicate 'subsystem == "app.drowsydock.DrowsyDock"'
 ```
 
 The snapshot tests compare the cat against PNG references in `Tests/DrowsyDockTests/Snapshots/`. The references were recorded on Apple silicon, so the snapshot tests skip on Intel Macs, and `DROWSYDOCK_SKIP_SNAPSHOTS=1` skips them anywhere. A mismatch writes the actual image and a diff under `.build/snapshot-failures/`.
 
-`scripts/qa-live.sh` checks the rows of `docs/manual-qa.md` that need the real app and the real Dock. It changes the Dock's preferences through System Events and restores them from `build/qa/dock-backup.plist` when it exits. Run it on your own Mac only. `--dry-run` prints every step and changes nothing, and `--restore` puts back the preferences of a run that was killed.
+The rows of `docs/manual-qa.md` that need the real app and the real Dock are a checklist you work through by hand before a merge.
 
 [CI](.github/workflows/ci.yml) runs `scripts/check.sh task` on every pull request to `main` and every push to `main`, on the `xcode-27` runner with Xcode 27.2 and gitleaks 8.30.1. It skips the snapshot tests (`DROWSYDOCK_SKIP_SNAPSHOTS=1`) and gates coverage against `origin/main`. When a run fails, it uploads `.build/snapshot-failures/`. When it passes, it uploads the gated files' coverage to [Codecov](https://codecov.io/gh/nickatnight/drowsydock). Codecov's statuses are informational, so coverage fails a run only through the changed-line gate in `scripts/check.sh`. A failed upload shows as a failed step, and the run stays green.
 

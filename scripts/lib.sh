@@ -1,4 +1,4 @@
-# Shell functions that scripts/check.sh, scripts/release.sh and the live QA scripts source.
+# Shell functions that scripts/check.sh and scripts/release.sh source.
 
 step() { printf '\n==> %s\n' "$*"; }
 

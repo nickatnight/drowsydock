@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Runs the checks from CONSTRAINTS.md.
 #
-#   scripts/check.sh fast   compile, format, the live QA script's checks (dry run, Dock restore,
-#                           log reads), the release script's syntax and full-path calls, floor
-#                           rules, the QA row mapping, the README (links, images, banner),
+#   scripts/check.sh fast   compile, format, the release script's syntax and full-path calls,
+#                           floor rules, the QA row mapping, the README (links, images, banner),
 #                           secrets (every edit)
 #   scripts/check.sh task   fast + tests, coverage gate, the app built by xcodebuild, and the
 #                           release dry run with the app in its zip checked (before every commit)
@@ -30,7 +29,7 @@ esac
 
 coverage_minimum=80
 coverage_report=.build/coverage/lcov.info
-gated_targets=(Sources/DrowsyDockCore Sources/DockOverlayKit Sources/LiveQAKit)
+gated_targets=(Sources/DrowsyDockCore Sources/DockOverlayKit)
 # An import may carry attributes (`@preconcurrency`, `@_exported`, `@_spi(Name)`), an access level
 # (`internal import`) and a kind (`import class AppKit.NSColor`). HIServices holds the AX API, and
 # Carbon and Quartz re-export AX and AppKit.
@@ -186,7 +185,7 @@ floor_rules() {
   fi
   if found_or_abort grep -rnE "$unified_log_imports" Sources --exclude=MirroredLogger.swift ||
     found_or_abort grep -rnF 'NSLog(' Sources; then
-    echo "Logging: log through MirroredLogger, so a --qa-log run mirrors every line (ADR 0020)" >&2
+    echo "Logging: log through MirroredLogger, the only file that may import os" >&2
     failed=1
   fi
   if found_or_abort grep -rnE "$coverage_exempt_imports" Sources/DrowsyDockCore; then
@@ -345,12 +344,6 @@ swift build --build-tests -Xswiftc -warnings-as-errors
 
 step "Format"
 swift format lint --strict --recursive App Sources Tests
-
-step "Live QA script (syntax, a dry run that must touch nothing, the Dock restore on a scratch domain, the log reads over a fixture QA log)"
-bash -n scripts/qa-live.sh
-scripts/qa/check-dry-run.sh
-scripts/qa/check-dock-restore.sh
-scripts/qa/check-app-log.sh
 
 step "Release script (syntax, no command by full path; task runs the dry run)"
 bash -n scripts/release.sh
