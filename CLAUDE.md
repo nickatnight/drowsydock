@@ -82,14 +82,14 @@ Ship:    DEVELOPER_ID=… NOTARY_PROFILE=… scripts/release.sh   # owner only, 
 
 ## Checks
 
-- **`scripts/check.sh fast`**: run it after every edit. It covers compile, format, the CONSTRAINTS floor rules, import rules, the QA row mapping, the release script's syntax and full-path calls, and a refusal of committed signing files. The header of each script says exactly what it checks and what it can't catch.
+- **`scripts/check.sh fast`**: run it after every edit. It covers compile, format, the CONSTRAINTS floor rules, import rules, the QA row mapping, the release script's syntax and full-path calls, a check that no signing file (`.p12`, `.cer`, `.p8` and the like) or PEM private key is committed, and a check that the Xcode project has no build script phase, scheme action or `DEVELOPMENT_TEAM`. The header of each script says exactly what it checks and what it can't catch.
 - **`scripts/check.sh task`**: run it before every commit. It runs `fast`, then the tests with coverage and the gated files' lcov report, the app built and signed by `xcodebuild`, and `scripts/release.sh --dry-run` with `security`, `spctl`, `notarytool`, `stapler` and `altool` refused and the app in its zip checked.
 - **CI** (`.github/workflows/ci.yml`) runs `check.sh task` on pushes and PRs to `main`, with snapshots skipped.
   - The `xcode-27` runner label is a preview. If GitHub retires it, the job sits in the queue forever instead of failing. Bump `XCODE_VERSION` when Xcode changes, and `runs-on` when the label or image changes.
   - GitHub's secret scanning with push protection, turned on in the repository's settings, blocks a push that holds a known secret and lists open alerts under Security. CI doesn't scan for secrets.
   - Actions are pinned to commit SHAs, with the tag in a comment.
   - After `check.sh task` passes, CI uploads `.build/coverage/lcov.info` (the gated files, written by `check.sh task`) to Codecov (ADR 0025).
-    - Keep the upload the last step that runs on success. The action exports the token as `CC_TOKEN` to the steps after it.
+    - Keep the upload the last step that runs on success. The action exports the token as `CC_TOKEN` to the steps after it, so keep every later `if: failure()` or `always()` step first-party and pinned.
     - Codecov's patch status (`target: 80%` in `codecov.yml`) is the coverage gate, and the owner makes `codecov/patch` a required check on `main`. The project status stays informational.
     - Keep `fail_ci_if_error: true`. The upload has no `continue-on-error`, so a failed upload fails the run.
     - The Codecov CLI is pinned with `version:`. Bump it on purpose, like the other pins.

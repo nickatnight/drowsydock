@@ -94,7 +94,7 @@ DrowsyDock keeps its settings in `~/Library/Preferences/app.drowsydock.DrowsyDoc
 | `RECORD_SNAPSHOTS=1 swift test` | Rewrites the snapshot references, then fails on purpose |
 | `swift format lint --strict --recursive App Sources Tests` | The format lint. `swift format --in-place --recursive App Sources Tests` fixes most findings. |
 | `xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release -destination 'generic/platform=macOS' -derivedDataPath build/dd build` | `build/dd/Build/Products/Release/DrowsyDock.app`, universal, signed ad hoc with the hardened runtime |
-| `scripts/check.sh fast` | Compile, format lint, the release script's syntax and full-path calls, the floor rules from CONSTRAINTS.md, the QA row mapping, and a refusal of committed signing files. Run it after every edit. |
+| `scripts/check.sh fast` | Compile, format lint, the release script's syntax and full-path calls, the floor rules from CONSTRAINTS.md, the QA row mapping, a check that no signing file or private key is committed, and a check that the Xcode project runs no scripts and names no team. Run it after every edit. |
 | `scripts/check.sh task` | `fast`, then the tests with coverage and the gated files' coverage report, the app built and signed by `xcodebuild`, and the release dry run. Run it before every commit. |
 | `scripts/release.sh --dry-run` | Archives the app into `build/release/DrowsyDock.xcarchive` ad hoc, checks its signature and writes `dist/DrowsyDock-<version>-dryrun.zip`, which is not for distribution. The real run, which signs with Developer ID and notarizes, is for the owner only ([docs/release.md](docs/release.md)). |
 

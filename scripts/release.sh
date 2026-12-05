@@ -78,8 +78,16 @@ archive=build/release/DrowsyDock.xcarchive
 app="$archive/Products/Applications/DrowsyDock.app"
 rm -rf "$archive"
 xcodebuild -quiet -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release \
-  -destination 'generic/platform=macOS' -derivedDataPath build/release/dd -archivePath "$archive" "${sign_settings[@]}" archive
+  -destination 'generic/platform=macOS' -derivedDataPath build/release/dd \
+  -archivePath "$archive" "${sign_settings[@]}" archive
 scripts/verify-signature.sh "$app"
+if ! $dry_run; then
+  signature="$(codesign -dv --verbose=2 "$app" 2>&1)"
+  if ! grep -q '^Authority=Developer ID Application:' <<<"$signature" ||
+    ! grep -q '^Timestamp=' <<<"$signature"; then
+    die "the archived app isn't signed with a Developer ID and a secure timestamp."
+  fi
+fi
 
 step "Notarize and staple"
 if $dry_run; then

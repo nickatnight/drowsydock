@@ -2,7 +2,9 @@
 # Runs the checks from CONSTRAINTS.md.
 #
 #   scripts/check.sh fast   compile, format, the release script's syntax and full-path calls,
-#                           floor rules, the QA row mapping, no signing files (every edit)
+#                           floor rules, the QA row mapping, no signing files or PEM private keys,
+#                           no build script, scheme action or Team ID in the Xcode project
+#                           (every edit)
 #   scripts/check.sh task   fast + tests with coverage, the app built by xcodebuild, and the
 #                           release dry run with the app in its zip checked (before every commit)
 #
@@ -310,6 +312,21 @@ if [[ -n $signing_files ]]; then
   echo "$signing_files" >&2
   exit 1
 fi
+# GitHub's secret scanning doesn't block private-key blocks, so check for them here.
+if found_or_abort git grep --untracked -I -lE -e '-{5}BEGIN[ A-Z0-9_-]*PRIVATE KEY-{5}'; then
+  echo "Secrets: a PEM private key is in the tree (files above)" >&2
+  exit 1
+fi
+
+step "Xcode project (no build script, scheme action or Team ID)"
+# Either would run inside the release dry run's xcodebuild, out of the shims' reach.
+if found_or_abort grep -HnE 'PBXShellScriptBuildPhase|DEVELOPMENT_TEAM' \
+  DrowsyDock.xcodeproj/project.pbxproj ||
+  found_or_abort grep -HnE 'ExecutionAction' DrowsyDock.xcodeproj/xcshareddata/xcschemes/*.xcscheme
+then
+  echo "Xcode project: remove the build script phase, scheme action or DEVELOPMENT_TEAM above" >&2
+  exit 1
+fi
 
 if [[ $mode == fast ]]; then
   step "fast checks passed"
@@ -325,7 +342,8 @@ write_coverage_report
 step "Bundle"
 dev_app=build/dd/Build/Products/Release/DrowsyDock.app
 xcodebuild -quiet -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release \
-  -destination 'generic/platform=macOS' -derivedDataPath build/dd CODE_SIGN_IDENTITY="${SIGN_IDENTITY:--}" build
+  -destination 'generic/platform=macOS' -derivedDataPath build/dd \
+  CODE_SIGN_IDENTITY="${SIGN_IDENTITY:--}" build
 scripts/verify-signature.sh "$dev_app"
 # An in-place ad-hoc rebuild keeps the CDHash, so the dry run is checked against the binary's inode
 # and modification time instead.
