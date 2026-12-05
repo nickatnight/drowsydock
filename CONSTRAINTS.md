@@ -23,7 +23,7 @@ Last reviewed: 2026-11-16. Earlier measurements and the reasons behind each chan
 | Coverage | At least 80% of changed lines covered in the gated targets (below) | before commit, CI |
 | Bundle | `xcodebuild` builds the app; the signature verifies with the hardened runtime and carries **no entitlements** (ADR 0007); `Info.plist` lints | before commit, CI |
 | Release dry run | `scripts/release.sh --dry-run` passes: the ad-hoc `xcodebuild archive` verifies strictly with the hardened runtime, no entitlements and both architectures, and the app in its zip verifies again with the same Bundle checks | before commit, CI |
-| Idle CPU | 60 s average: ≤ 1.0% in `awake`, ≤ 3.0% in `noddingOff`/`asleep` | manual QA (`scripts/qa-live.sh --only cpu`) |
+| Idle CPU | 60 s average: ≤ 1.0% in `awake`, ≤ 3.0% in `noddingOff`/`asleep` | manual QA: rows 7.9, 9.6 and 9.7 in `docs/manual-qa.md`, a 60 s average with `top` or Activity Monitor |
 
 "Every edit" means `scripts/check.sh fast`. "Before commit" and CI mean `scripts/check.sh task`. The exact commands are in `scripts/check.sh`.
 
@@ -57,4 +57,4 @@ Last reviewed: 2026-11-16. Earlier measurements and the reasons behind each chan
 
 | ID | Rule | Where | Why | Expires |
 |---|---|---|---|---|
-| E1 | Idle CPU ≤ 3.0% in `noddingOff`/`asleep` | `MascotScene.loopFramesPerSecond` | At job 003 the loop measured 3.16–3.23% at 15 fps, and the owner accepted the overage. Job 004 lowered it to 12 fps (ADR 0017). Remove this row once `scripts/qa-live.sh --only cpu` passes on the owner's Mac. | 2027-02-07 |
+| E1 | Idle CPU ≤ 3.0% in `noddingOff`/`asleep` | `MascotScene.loopFramesPerSecond` | At job 003 the loop measured 3.16–3.23% at 15 fps, and the owner accepted the overage. Job 004 lowered it to 12 fps (ADR 0017). Remove this row once manual QA row 9.7 measures at most 3.0% on the owner's Mac. | 2027-02-07 |

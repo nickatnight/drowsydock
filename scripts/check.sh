@@ -88,6 +88,36 @@ coverage_exempt_files_are_in_manual_qa() {
   return "$failed"
 }
 
+# Every row of docs/manual-qa.md's automated table names a test, and every test it names exists: a
+# class as Tests/*/Class.swift, a method as `func testMethod(` in that file.
+qa_rows_name_real_tests() {
+  local failed=0 row cell token class
+  while IFS='|' read -r row cell; do
+    if [[ $cell != *'`'* ]]; then
+      echo "Manual QA: row $row names no test" >&2
+      failed=1
+    fi
+    while IFS= read -r token; do
+      class="${token%%.*}"
+      if [[ ! $token =~ ^[A-Za-z0-9]+Tests(\.test[A-Za-z0-9]+)?$ ]]; then
+        echo "Manual QA: row $row names $token, which isn't a test class or Class.testMethod" >&2
+        failed=1
+      elif [[ $token == *.* ]]; then
+        if ! cat Tests/*/"$class.swift" 2>/dev/null |
+          found_or_abort grep -Eq "^[[:space:]]*func ${token#*.}\("; then
+          echo "Manual QA: row $row names $token, which no test file defines" >&2
+          failed=1
+        fi
+      elif ! compgen -G "Tests/*/$class.swift" >/dev/null; then
+        echo "Manual QA: row $row names test class $token, which has no file under Tests/" >&2
+        failed=1
+      fi
+    done < <(grep -oE '`[^`]+`' <<<"$cell" | tr -d '`')
+  done < <(sed -n '/^## Automated rows/,/^## Coverage/p' docs/manual-qa.md |
+    awk -F'|' 'NF > 4 && $2 ~ /[0-9]/ {gsub(/ /, "", $2); print $2 "|" $4}')
+  return "$failed"
+}
+
 scan_swift_files() {
   local file files=()
   while IFS= read -r -d '' file; do files+=("$file"); done < <(swift_files_under Sources Tests)
@@ -332,7 +362,7 @@ fi
 step "Floor rules"
 floor_rules
 coverage_exempt_files_are_in_manual_qa
-scripts/qa/check-qa-mapping.sh
+qa_rows_name_real_tests
 
 step "README (every relative link and image resolves, the banner matches the snapshot references and the app)"
 scripts/readme/check-readme.sh
