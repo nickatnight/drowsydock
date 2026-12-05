@@ -261,17 +261,15 @@ write_coverage_report() {
     }
     keep { print }
     /^end_of_record$/ { keep = 0 }' "$work/gated-list" - >"$coverage_report"
-  if ! found_or_abort grep -q '^SF:' "$coverage_report"; then
-    echo "Coverage: $coverage_report holds no gated file, so CI would upload an empty report." >&2
-    return 2
-  fi
-  # Codecov skips a file that isn't in the upload, so its changed lines would pass unmeasured.
-  sed -n 's/^SF://p' "$coverage_report" >"$work/reported-list"
-  if found_or_abort grep -vxF -f "$work/reported-list" "$work/gated-list" >"$work/unreported"; then
-    echo "Coverage: no record for these gated files. Link their target into a test target:" >&2
-    cat "$work/unreported" >&2
-    return 1
-  fi
+  # Codecov skips a file that isn't in the upload, so a target no test links would pass unmeasured.
+  # A file with no executable code (a protocol, a plain struct) never gets a record, so check
+  # targets, not files.
+  for target in "${gated_targets[@]}"; do
+    if ! found_or_abort grep -q "^SF:$target/" "$coverage_report"; then
+      echo "Coverage: $coverage_report has no file from $target. Link it into a test target." >&2
+      return 1
+    fi
+  done
 }
 
 refuse_release_only_tools() {
