@@ -15,7 +15,7 @@ Read [CONSTRAINTS.md](CONSTRAINTS.md) before writing code. Never weaken it to ma
 | `Sources/DockOverlayKitTestSupport/` | `FadeRecorder`, which both overlay test targets share (ADR 0019). No product depends on it. |
 | `Resources/` | `Info.plist` and `AppIcon.svg`, the icon source. |
 | `Tests/` | One XCTest target per library, plus `DrowsyDockTests` for the app (snapshot references in `Snapshots/`). |
-| `scripts/` | `check.sh` and `release.sh`; `verify-signature.sh`, the signature checks they share; and `lib.sh`, the shell functions they share. None of it goes into the app bundle. |
+| `scripts/` | `check.sh`, `release.sh`, and `verify-signature.sh`, the signature checks they share. None of it goes into the app bundle. |
 | `docs/manual-qa.md` | Every QA row: the manual checklist, and the tests that cover each automated row. |
 | `docs/release.md` | The owner's release guide: the membership upgrade, the Developer ID certificate, the notary profile, the release steps. |
 | `docs/adr/` | Decision records. They exist only on the owner's machine: git ignores `docs/` except `manual-qa.md`, `release.md` and `readme/`. |
@@ -23,6 +23,7 @@ Read [CONSTRAINTS.md](CONSTRAINTS.md) before writing code. Never weaken it to ma
 ### Things that are easy to miss
 
 - **Logging.** Every log line goes through `MirroredLogger`, the only file allowed to import `os`. Every message is public, so never log user data.
+- **Xcode scheme.** SwiftPM also makes a `DrowsyDock` scheme, for the library. `-scheme DrowsyDock` builds the app only because `DrowsyDock.xcodeproj/xcshareddata/xcschemes/DrowsyDock.xcscheme` exists, so keep that file. The app target's module is `DrowsyDockMain`, so it doesn't clash with the library's.
 - **Icon.** `App/Assets.xcassets/AppIcon.appiconset` holds `AppIcon.svg` as PNGs, rendered once with `for n in 16 32 64 128 256 512 1024; do sips -s format png -z $n $n Resources/AppIcon.svg --out App/Assets.xcassets/AppIcon.appiconset/icon_$n.png; done`. Rerun that after changing the SVG. `MenuBarGlyph.swift` draws the same shape on the same canvas for the menu bar, so if you change one, change the other. The README shows a byte-for-byte copy, `docs/readme/icon.svg`, so copy the SVG there too.
 - **QA rows.** A new QA row goes into `docs/manual-qa.md`, either in the manual checklist or in the automated table, naming the tests that cover it. Every coverage-exempt source file has to be named in `docs/manual-qa.md`.
 - **Settings in tests.** A test that needs settings takes `scratchSettings()`, or in `SettingsStoreTests` its own suite. Each is a `UserDefaults` suite named after the checkout and the test, and cleared before and after use. Never use `.standard`. Never use a fixed name, which two checkouts or `swift test --parallel` would share, or a random one, which leaves a new plist in `~/Library/Preferences` on every run.
@@ -51,10 +52,10 @@ Read the relevant ADR before changing the area it covers. To change a decision, 
 | 0019, 0027 | How test helpers reach a module's seams |
 | 0021, 0031, 0037 | CI: runner, Xcode pin, snapshot skip; secret scanning on GitHub (0037) |
 | 0022, 0029, 0036 | README banner and icon, plain files since 0036 |
-| 0023 | README header icon, copied from `AppIcon.svg` |
+| 0023 | README header icon, copied from `AppIcon.svg` (by hand since 0036) |
 | 0024 | Bundle ID and log subsystem: `app.drowsydock`, typed out, pinned to the plist |
 | 0025, 0037 | Coverage to Codecov: gated files, `CODECOV_TOKEN`; its patch status is the gate (0037) |
-| 0026, 0028 | Release signing and notarization: `release.sh`, its guarded dry run in `check.sh`, `build/release/` |
+| 0026, 0028, 0034 | Release signing and notarization: `release.sh`, its guarded dry run in `check.sh`, `build/release/`; `xcodebuild archive` since 0034 |
 | 0033 | Settings: `UserDefaults` checked on load, quiet hours and their checks, what turning the cat off hides |
 
 ## Commands

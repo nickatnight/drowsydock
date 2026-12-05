@@ -17,7 +17,7 @@
 # stapler and altool refused.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-source scripts/lib.sh
+step() { printf '\n==> %s\n' "$*"; }
 
 die() {
   echo "release.sh: $*" >&2

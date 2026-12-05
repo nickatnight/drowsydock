@@ -7,7 +7,7 @@
 #                           release dry run with the app in its zip checked (before every commit)
 #
 # The release dry run runs with shims that refuse security, spctl, notarytool, stapler and altool,
-# and `fast` fails if release.sh, verify-signature.sh or lib.sh names a command by an
+# and `fast` fails if release.sh or verify-signature.sh names a command by an
 # absolute path in a bin or sbin folder, Xcode's included, which would get past them. A path built
 # at run time, or one in another folder, still would. Nothing runs the real release's Apple steps.
 #
@@ -15,7 +15,38 @@
 # Codecov's patch status, a required check on main, is the coverage gate; nothing here gates it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-source scripts/lib.sh
+
+step() { printf '\n==> %s\n' "$*"; }
+
+# Prints the lines of the given scripts that name a command by an absolute path whose last folder
+# is bin or sbin, bare, quoted or assigned, and returns 0 if there are any. That covers /usr/bin,
+# /usr/local/bin, and Xcode's and the Command Line Tools' usr/bin, where notarytool and stapler
+# live. A stub or shim on PATH can't intercept such a call. A #! line doesn't count. A file it
+# can't read exits 2. A path built at run time, such as one from `xcode-select -p` or
+# $DEVELOPER_DIR, isn't seen.
+calls_by_full_path() {
+  local matches status=0
+  matches="$(grep -HnE "(^|[[:space:];|&(\`\"'=])(/[[:alnum:]._-]+)*/(s)?bin/" "$@")" || status=$?
+  if ((status > 1)); then
+    echo "calls_by_full_path: grep failed with exit $status: $*" >&2
+    exit 2
+  fi
+  ((status == 0)) || return 1
+  grep -v '^[^:]*:1:#!' <<<"$matches"
+}
+
+# Runs a scan (grep, awk): 0 means it found something, 1 that it found nothing, and any other
+# status (a file it couldn't read) exits 2 rather than reading as "nothing found". Inside a pipe or
+# a process substitution that exit ends only the subshell, so the caller sees 2 as "not found".
+found_or_abort() {
+  local status=0
+  "$@" || status=$?
+  if ((status > 1)); then
+    echo "Scan failed with exit $status: $*" >&2
+    exit 2
+  fi
+  return "$status"
+}
 
 mode="${1:-}"
 case "$mode" in
@@ -267,7 +298,7 @@ swift format lint --strict --recursive App Sources Tests
 
 step "Release script (syntax, no command by full path; task runs the dry run)"
 bash -n scripts/release.sh
-if calls_by_full_path scripts/release.sh scripts/verify-signature.sh scripts/lib.sh; then
+if calls_by_full_path scripts/release.sh scripts/verify-signature.sh; then
   echo "Release script: a command named by its full path gets past the dry run's shims" >&2
   exit 1
 fi
