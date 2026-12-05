@@ -4,8 +4,8 @@
 #   scripts/check.sh fast   compile, format, the release script's syntax, no command called by
 #                           full path, floor rules, the QA row mapping, no signing files or
 #                           private keys, and, in the Xcode project, only the object types in
-#                           known_isas and the keys in known_keys, no tracked .xcconfig and no
-#                           scheme action (every edit)
+#                           dry_run_safe_isas and the keys in dry_run_safe_keys, no tracked
+#                           .xcconfig and no scheme action (every edit)
 #   scripts/check.sh task   fast + tests with coverage, the app built by xcodebuild, and the
 #                           release dry run with the app in its zip checked (before every commit)
 #
@@ -332,38 +332,39 @@ if found_or_abort git grep --untracked -I -liE -e "$private_key_header"; then
   exit 1
 fi
 
-step "Xcode project (only the object types in known_isas and the keys in known_keys; no .xcconfig or scheme action)"
+step "Xcode project (only dry_run_safe_isas and dry_run_safe_keys; no .xcconfig or scheme action)"
 project=DrowsyDock.xcodeproj/project.pbxproj
 objects="$(plutil -extract objects json -o - "$project")"
-known_isas='PBXBuildFile|PBXFileReference|PBXFileSystemSynchronizedRootGroup'
-known_isas+='|PBXFrameworksBuildPhase|PBXGroup|PBXNativeTarget|PBXProject|PBXResourcesBuildPhase'
-known_isas+='|PBXSourcesBuildPhase'
-known_isas+='|XCBuildConfiguration|XCConfigurationList|XCLocalSwiftPackageReference'
-known_isas+='|XCSwiftPackageProductDependency'
-known_keys='[0-9A-F]{24}|attributes|buildActionMask|buildConfigurationList|buildConfigurations'
-known_keys+='|BuildIndependentTargetsInParallel|buildPhases|buildRules|buildSettings|children'
-known_keys+='|defaultConfigurationIsVisible|defaultConfigurationName|dependencies'
-known_keys+='|developmentRegion|explicitFileType|files|fileSystemSynchronizedGroups'
-known_keys+='|hasScannedForEncodings|includeInIndex|isa|knownRegions|LastSwiftUpdateCheck'
-known_keys+='|LastUpgradeCheck|mainGroup|minimizedProjectReferenceProxies|name'
-known_keys+='|packageProductDependencies|packageReferences|path|preferredProjectObjectVersion'
-known_keys+='|productName|productRef|productReference|productRefGroup|productType'
-known_keys+='|projectDirPath|projectRoot|relativePath|runOnlyForDeploymentPostprocessing'
-known_keys+='|sourceTree|targets'
-known_keys+='|ALWAYS_SEARCH_USER_PATHS|ARCHS|ASSETCATALOG_COMPILER_APPICON_NAME|CODE_SIGN_IDENTITY'
-known_keys+='|CODE_SIGN_INJECT_BASE_ENTITLEMENTS|CODE_SIGN_STYLE|ENABLE_HARDENED_RUNTIME'
-known_keys+='|INFOPLIST_FILE|MACOSX_DEPLOYMENT_TARGET|ONLY_ACTIVE_ARCH|PRODUCT_BUNDLE_IDENTIFIER'
-known_keys+='|PRODUCT_MODULE_NAME|PRODUCT_NAME|SDKROOT|SWIFT_OPTIMIZATION_LEVEL'
-known_keys+='|SWIFT_TREAT_WARNINGS_AS_ERRORS|SWIFT_VERSION'
+dry_run_safe_isas='PBXBuildFile|PBXFileReference|PBXFileSystemSynchronizedRootGroup'
+dry_run_safe_isas+='|PBXFrameworksBuildPhase|PBXGroup|PBXNativeTarget|PBXProject'
+dry_run_safe_isas+='|PBXResourcesBuildPhase|PBXSourcesBuildPhase|XCBuildConfiguration'
+dry_run_safe_isas+='|XCConfigurationList|XCLocalSwiftPackageReference'
+dry_run_safe_isas+='|XCSwiftPackageProductDependency'
+dry_run_safe_keys='[0-9A-F]{24}|attributes|buildActionMask|buildConfigurationList'
+dry_run_safe_keys+='|buildConfigurations|BuildIndependentTargetsInParallel|buildPhases|buildRules'
+dry_run_safe_keys+='|buildSettings|children|defaultConfigurationIsVisible|defaultConfigurationName'
+dry_run_safe_keys+='|dependencies|developmentRegion|explicitFileType|files'
+dry_run_safe_keys+='|fileSystemSynchronizedGroups|hasScannedForEncodings|includeInIndex|isa'
+dry_run_safe_keys+='|knownRegions|LastSwiftUpdateCheck|LastUpgradeCheck|mainGroup'
+dry_run_safe_keys+='|minimizedProjectReferenceProxies|name|packageProductDependencies'
+dry_run_safe_keys+='|packageReferences|path|preferredProjectObjectVersion|productName|productRef'
+dry_run_safe_keys+='|productReference|productRefGroup|productType|projectDirPath|projectRoot'
+dry_run_safe_keys+='|relativePath|runOnlyForDeploymentPostprocessing|sourceTree|targets'
+dry_run_safe_keys+='|ALWAYS_SEARCH_USER_PATHS|ARCHS|ASSETCATALOG_COMPILER_APPICON_NAME'
+dry_run_safe_keys+='|CODE_SIGN_IDENTITY|CODE_SIGN_INJECT_BASE_ENTITLEMENTS|CODE_SIGN_STYLE'
+dry_run_safe_keys+='|ENABLE_HARDENED_RUNTIME|INFOPLIST_FILE|MACOSX_DEPLOYMENT_TARGET'
+dry_run_safe_keys+='|ONLY_ACTIVE_ARCH|PRODUCT_BUNDLE_IDENTIFIER|PRODUCT_MODULE_NAME|PRODUCT_NAME'
+dry_run_safe_keys+='|SDKROOT|SWIFT_OPTIMIZATION_LEVEL|SWIFT_TREAT_WARNINGS_AS_ERRORS|SWIFT_VERSION'
 found_or_abort grep -oE '"isa":"[^"]*"' <<<"$objects" >"$work/isas" || true
 found_or_abort grep -oE '"[^"]+":' <<<"$objects" >"$work/keys" || true
 xcconfigs="$(git ls-files '*.xcconfig')"
-if found_or_abort grep -vxE "\"isa\":\"($known_isas)\"" "$work/isas" ||
-  found_or_abort grep -vxE "\"($known_keys)\":" "$work/keys" ||
+if found_or_abort grep -vxE "\"isa\":\"($dry_run_safe_isas)\"" "$work/isas" ||
+  found_or_abort grep -vxE "\"($dry_run_safe_keys)\":" "$work/keys" ||
   found_or_abort grep -HnE 'ExecutionAction' DrowsyDock.xcodeproj/xcshareddata/xcschemes/* ||
   [[ -n $xcconfigs ]]; then
   echo "Xcode project: remove what is listed above${xcconfigs:+ and $xcconfigs}. To allow a new" \
-    "object type or key on purpose, add it to known_isas or known_keys in scripts/check.sh." >&2
+    "object type or key on purpose, add it to dry_run_safe_isas or dry_run_safe_keys in" \
+    "scripts/check.sh." >&2
   exit 1
 fi
 
