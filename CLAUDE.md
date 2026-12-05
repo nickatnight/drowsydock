@@ -86,7 +86,7 @@ Ship:    DEVELOPER_ID=… NOTARY_PROFILE=… scripts/release.sh   # owner only, 
 - **`scripts/check.sh task`**: run it before every commit. It runs `fast`, then the tests with coverage, and writes the gated files' coverage report. Then it builds and signs the app with `xcodebuild`, runs `scripts/release.sh --dry-run` with `security`, `spctl`, `notarytool`, `stapler` and `altool` refused, and checks the app in the dry run's zip.
 - **CI** (`.github/workflows/ci.yml`) runs `check.sh task` on pushes and PRs to `main`, with snapshots skipped.
   - The `xcode-27` runner label is a preview. If GitHub retires it, the job sits in the queue forever instead of failing. Bump `XCODE_VERSION` when Xcode changes, and `runs-on` when the label or image changes.
-  - GitHub's secret scanning with push protection, turned on in the repository's settings, blocks a push that holds a known secret and lists open alerts on the repository's Security tab. CI checks only for signing files and private keys.
+  - GitHub's secret scanning with push protection, turned on in the repository's settings, blocks a push that holds a known secret and lists open alerts on the repository's Security tab. For secrets, CI checks only for committed signing files and private keys.
   - Actions are pinned to commit SHAs, with the tag in a comment.
   - After `check.sh task` passes, CI uploads `.build/coverage/lcov.info`, the gated files' coverage that `check.sh task` writes, to Codecov (ADR 0025).
     - Keep the upload the last step that runs on success. The action exports the token as `CC_TOKEN` to the steps after it, so keep every later `if: failure()` or `always()` step first-party and pinned.

@@ -266,7 +266,8 @@ write_coverage_report() {
   # targets, not files.
   for target in "${gated_targets[@]}"; do
     if ! found_or_abort grep -q "^SF:$target/" "$coverage_report"; then
-      echo "Coverage: $coverage_report has no file from $target. Link it into a test target." >&2
+      echo "Coverage: $coverage_report has no file from $target." \
+        "Link $target into a test target." >&2
       return 1
     fi
   done
@@ -319,7 +320,7 @@ if [[ -n $signing_files ]]; then
   echo "$signing_files" >&2
   exit 1
 fi
-# GitHub's secret scanning doesn't block private-key blocks, so check for them here.
+# GitHub's secret scanning doesn't block a push that holds a PEM private key, so check for one here.
 private_key_header='-{5}BEGIN[ A-Z0-9_-]*PRIVATE KEY( BLOCK)?-{5}'
 if found_or_abort git grep --untracked -I -liE -e "$private_key_header"; then
   echo "Secrets: a PEM private key is in the tree (files above)" >&2
