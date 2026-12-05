@@ -104,7 +104,7 @@ Restore: scripts/qa-live.sh --restore      # puts back Dock preferences after a 
 ## Signing and live QA
 
 - `DrowsyDock.xcodeproj` signs ad hoc (`CODE_SIGN_IDENTITY = -`), always with the hardened runtime and no entitlements, and builds `arm64` and `x86_64`. `check.sh task` passes `CODE_SIGN_IDENTITY="$SIGN_IDENTITY"` when that is set, so a stable dev identity keeps the Accessibility grant. Scripts never create certificates or write to the keychain; `release.sh` only reads it with `security find-identity`.
-- `scripts/release.sh` builds into `build/release/`, signs with Developer ID, notarizes, staples and zips into `dist/` (ADR 0026). **Agents run it only with `--dry-run`**: ad hoc, no keychain, no network. Never call `notarytool`, `stapler` or `spctl`, and write `TEAMID`, never a real Team ID. `docs/release.md` has the owner's steps.
+- `scripts/release.sh` archives into `build/release/` with `xcodebuild archive`, signs with Developer ID, notarizes, staples and zips into `dist/` (ADR 0026). **Agents run it only with `--dry-run`**: ad hoc, no keychain, no network. Never call `notarytool`, `stapler` or `spctl`, and write `TEAMID`, never a real Team ID. `docs/release.md` has the owner's steps.
 - `scripts/qa-live.sh` drives the real app and changes the real Dock's settings. **Agents run it only with `--dry-run`**: no Dock changes, synthetic events or menu clicks. Its header explains backup and restore.
 
 ## Git

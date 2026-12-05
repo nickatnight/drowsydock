@@ -98,7 +98,7 @@ DrowsyDock keeps its settings in `~/Library/Preferences/app.drowsydock.DrowsyDoc
 | `xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release -derivedDataPath build/dd build` | `build/dd/Build/Products/Release/DrowsyDock.app`, universal, signed ad hoc with the hardened runtime |
 | `scripts/check.sh fast` | Compile, format lint, the live QA script's checks, the release script's syntax and full-path calls, the floor rules from CONSTRAINTS.md, the QA row mapping, the README's links, banner and icon, and the secret scan. Run it after every edit. |
 | `scripts/check.sh task` | `fast`, then the tests with coverage, the changed-line coverage gate against `$CHECK_BASE` (default `main`), the app built and signed by `xcodebuild`, and the release dry run. Run it before every commit. |
-| `scripts/release.sh --dry-run` | Builds `build/release/DrowsyDock.app` ad hoc, checks its signature and writes `dist/DrowsyDock-<version>-dryrun.zip`, which is not for distribution. The real run, which signs with Developer ID and notarizes, is for the owner only ([docs/release.md](docs/release.md)). |
+| `scripts/release.sh --dry-run` | Archives the app into `build/release/DrowsyDock.xcarchive` ad hoc, checks its signature and writes `dist/DrowsyDock-<version>-dryrun.zip`, which is not for distribution. The real run, which signs with Developer ID and notarizes, is for the owner only ([docs/release.md](docs/release.md)). |
 | `scripts/readme/banner.sh` | Rebuilds `docs/readme/` (this page's banner and icon) from the snapshot references, `Resources/AppIcon.svg` and the values it reads from the app's Swift sources |
 
 To follow the log without an administrator account:
