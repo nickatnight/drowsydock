@@ -22,8 +22,10 @@
 ## Quick start
 
 ```sh
-xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release \
-  -destination 'generic/platform=macOS' -sdk macosx -derivedDataPath build/dd build    # universal, ad-hoc signed
+# Builds the app, universal and signed ad hoc
+xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock \
+  -configuration Release -destination 'generic/platform=macOS' -sdk macosx \
+  -derivedDataPath build/dd build
 open build/dd/Build/Products/Release/DrowsyDock.app
 ```
 
@@ -94,7 +96,7 @@ DrowsyDock keeps its settings in `~/Library/Preferences/app.drowsydock.DrowsyDoc
 | `RECORD_SNAPSHOTS=1 swift test` | Rewrites the snapshot references, then fails on purpose |
 | `swift format lint --strict --recursive App Sources Tests` | The format lint. `swift format --in-place --recursive App Sources Tests` fixes most findings. |
 | `xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release -destination 'generic/platform=macOS' -sdk macosx -derivedDataPath build/dd build` | `build/dd/Build/Products/Release/DrowsyDock.app`, universal, signed ad hoc with the hardened runtime |
-| `scripts/check.sh fast` | Compile, format lint, the release script's syntax, a check that the release scripts call no command by its full path, the floor rules from CONSTRAINTS.md, the QA row mapping, a check that no signing file or private key is committed, and a check that the Xcode project runs no scripts and names no team. Run it after every edit. |
+| `scripts/check.sh fast` | Compile, format lint, `release.sh`'s syntax, a check that neither `release.sh` nor `verify-signature.sh` calls a command by its full path, the floor rules from CONSTRAINTS.md, the QA row mapping, a check that no signing file or private key is committed, and a check that the Xcode project runs no scripts and names no team. Run it after every edit. |
 | `scripts/check.sh task` | `fast`, then the tests with coverage, the gated files' coverage report, the app built and signed by `xcodebuild`, and the release dry run. Run it before every commit. |
 | `scripts/release.sh --dry-run` | Archives the app, signed ad hoc, into `build/release/DrowsyDock.xcarchive`, checks its signature and writes `dist/DrowsyDock-<version>-dryrun.zip`, which is not for distribution. The real run, which signs with Developer ID and notarizes, is for the owner only ([docs/release.md](docs/release.md)). |
 

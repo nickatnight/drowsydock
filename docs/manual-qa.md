@@ -5,16 +5,18 @@
 1. **Automated**: `swift test`, so `scripts/check.sh task`, runs them on every commit. No grant, no Dock and no screen are needed.
 2. **Manual**: the checklist below, for what needs the real app on the real Dock, hardware, a macOS permission dialog or a human eye.
 
-Every row keeps its number. The table after the checklist maps each automated row to the tests that replaced it. It is the only place that ties a test to its QA row. Some rows are in both: the table names their tests, and the checklist checks them on the real Dock. `scripts/check.sh fast` fails when a test named here doesn't exist, or when an automated row names none.
+Every row keeps its number. The table after the checklist maps each automated row to the tests that replaced it. It is the only place that ties a test to its QA row. Some rows are in both: the table names their tests, and the checklist checks them on the real Dock.
 
-Every Swift file that the coverage gate exempts must be named here in backticks; `scripts/check.sh fast` fails otherwise. The last section lists them.
+`scripts/check.sh fast` fails when a test named here doesn't exist, or when an automated row names none. Every Swift file that the coverage gate exempts must be named here in backticks; `scripts/check.sh fast` fails otherwise. The last section lists them.
 
 ## Before a merge
 
 On a clean checkout of the branch you're about to merge, build and open the app, then work through the checklist:
 
 ```sh
-xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release -destination 'generic/platform=macOS' -sdk macosx -derivedDataPath build/dd build
+xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock \
+  -configuration Release -destination 'generic/platform=macOS' -sdk macosx \
+  -derivedDataPath build/dd build
 open build/dd/Build/Products/Release/DrowsyDock.app
 ```
 
@@ -33,10 +35,11 @@ After a row that changes a Dock setting, put the setting back.
 To measure idle CPU, use the command below. It averages DrowsyDock's CPU over 60 one-second samples and skips `top`'s first sample, which has no earlier sample to compare with. Activity Monitor's % CPU over the same minute also works.
 
 ```sh
-top -l 61 -s 1 -stats cpu -pid "$(pgrep -x DrowsyDock)" | awk '/^[0-9.]+ *$/ && k++ {s += $1; n++} END {printf "%.2f%%\n", s / n}'
+top -l 61 -s 1 -stats cpu -pid "$(pgrep -x DrowsyDock)" |
+  awk '/^[0-9.]+ *$/ && k++ {s += $1; n++} END {printf "%.2f%%\n", s / n}'
 ```
 
-Before measuring, close the menu and move the pointer at least 130 points away from the Dock, where the once-a-second frame checks stop. Then wait about 10 s for transitions, fades and frame checks to end. Keep it that way for the whole minute. Opening the menu or hovering over the Dock adds AppKit's own work and spoils the run.
+Before measuring, close the menu and move the pointer at least 130 points away from the Dock. From that distance, the once-a-second frame checks stop. Then wait about 10 s for transitions, fades and frame checks to end. Keep it that way for the whole minute. Opening the menu or hovering over the Dock adds AppKit's own work and spoils the run.
 
 ## Manual checklist
 
@@ -74,9 +77,9 @@ With the grant and the cat showing, change these in System Settings ▸ Desktop 
 |---|---|---|
 | 5.1 | With a bottom Dock on the main display, choose Debug ▸ Log Dock geometry. | `orientation: …bottom`, `hidden: false`. `iconFrames` has one entry per Dock item, with no separators. `screenFrame` is the main display's frame. |
 | 5.2 | Move the Dock to the left, then the right (Position on screen), and log again each time. | `orientation` reads `left`, then `right`. `perch` sits above the topmost icon, facing `right` on a left Dock and `left` on a right Dock. |
-| 7.1 | Set Position on screen to Left, then Right, then Bottom. Then rest the pointer on the Dock's first icon and set it to Left again, from the Dock's own menu (Control-click the separator ▸ Position on Screen). | Within 1 s of each change, the log shows `Overlay: shown` and the cat is at the new perch: above the topmost icon on a side Dock, on the top edge inside the last icon on a bottom Dock. With the pointer on the Dock it isn't left faded at the old perch. |
+| 7.1 | Set Position on screen to Left, then Right, then Bottom. Then rest the pointer on the Dock's first icon and set Position on screen to Left again, from the Dock's own menu (Control-click the separator ▸ Position on Screen). | Within 1 s of each change, the log shows `Overlay: shown` and the cat is at the new perch: above the topmost icon on a side Dock, on the top edge inside the last icon on a bottom Dock. With the pointer on the Dock it isn't left faded at the old perch. |
 | 8.9 | Move the Dock to the left, then the right, at 5%. | On a left Dock the cat sits above the top icon and faces right (tail on the left). On a right Dock it faces left. The "z"s read as the letter Z on both, never mirrored. The veil follows the Dock, and its edge is within 1 point of the Dock's outline all round, as in 8.5. If the edge is further off, record by how many points and on which side; the row fails. |
-| 11.5 | With a left Dock, choose Charging, wait for `Awake`, then 5%. Repeat with a right Dock. | `The whole Dock nods off` is logged. The wave runs from the top icon down, and the "z"s drift right, into the screen; on a right Dock they drift left. The dark shape covers each icon's rounded square and nothing more, as in 11.1. |
+| 11.5 | With a left Dock, choose Charging, wait for `Awake`, then 5%. Repeat with a right Dock. | `The whole Dock nods off` is logged. The wave runs from the top icon down, and the "z"s drift right, into the screen; on a right Dock they drift left. As each icon darkens, the dark square covers its rounded square and nothing more, as in 11.1. |
 | 7.2 | Drag the Size slider to a small and then a middle size, and add or remove a Dock item. Then make the Dock larger by dragging its separator. | After the slider and item changes, the cat follows the Dock's new top edge and last icon within 1 s. While you drag the separator to enlarge the Dock, the cat stays faded, because a larger Dock looks like magnification. It moves to the new perch within 1 s of the pointer leaving the Dock. |
 | 7.4 | Turn on "Automatically hide and show the Dock" and move the pointer away. Then turn it off. | Within 1 s of the Dock hiding, the cat is hidden and the log shows `Overlay: hidden`. If it shows while the Dock is revealed, it hides again within 1 s of the Dock hiding. With auto-hide off, the cat returns within 1 s. |
 | 5.4 | With auto-hide on and the Dock hidden, choose Debug ▸ Log Dock geometry. | `hidden: true`. The frame lies partly or fully below (or beside) its display. |
@@ -86,7 +89,7 @@ With the grant and the cat showing, change these in System Settings ▸ Desktop 
 
 | # | Check | Expected |
 |---|---|---|
-| 8.11 | At 80% with a bottom Dock and Magnification off, rest the pointer on the last icon (the Trash) until its label appears, then on the cat itself, then on another icon. | The cat fades out within about 0.2 s, so the label is readable and the perch looks as it does with no cat. Another icon fades it back in. The log shows `Overlay: fadedOut` then `Overlay: shown`. At 5% the veil fades with it. |
+| 8.11 | At 80% with a bottom Dock and Magnification off, rest the pointer on the last icon (the Trash) until its label appears, then on the cat itself, then on another icon. | The cat fades out within about 0.2 s, so the label is readable and the perch looks as it does with no cat. Moving the pointer to another icon fades the cat back in. The log shows `Overlay: fadedOut` then `Overlay: shown`. At 5% the veil fades with it. |
 | 7.5b | With Magnification off, hover over the icons other than the last. | The cat never fades. The log may show `Frame checks started`, but no `Overlay: fadedOut` line. |
 | 9.8 | At 5%, rest the pointer on the Trash (the cat fades), run `sample DrowsyDock 3`, then move the pointer away and run it again. | While faded, the sample shows no drawing: no `drawFrame`, `displayLinkFired` or `SKCRenderer` frames. After the pointer leaves, the snore loop resumes and the second sample shows them. |
 | 7.5 | At 5%, turn on Magnification at its largest size, hover over the icons, then move the pointer up and away. | The cat and the veil fade out while the Dock is magnified, and fade back in within 1 s of the Dock shrinking back, at the same perch. |
