@@ -3,7 +3,7 @@
 #
 #   scripts/check.sh fast   compile, format, the release script's syntax and full-path calls,
 #                           floor rules, the QA row mapping, no signing files (every edit)
-#   scripts/check.sh task   fast + tests, coverage gate, the app built by xcodebuild, and the
+#   scripts/check.sh task   fast + tests with coverage, the app built by xcodebuild, and the
 #                           release dry run with the app in its zip checked (before every commit)
 #
 # The release dry run runs with shims that refuse security, spctl, notarytool, stapler and altool,
@@ -11,8 +11,8 @@
 # absolute path in a bin or sbin folder, Xcode's included, which would get past them. A path built
 # at run time, or one in another folder, still would. Nothing runs the real release's Apple steps.
 #
-# The coverage gate compares against the merge base with $CHECK_BASE (default: main). It also
-# writes the gated files' coverage to .build/coverage/lcov.info, which CI uploads to Codecov.
+# task writes the gated files' coverage to .build/coverage/lcov.info, which CI uploads to Codecov.
+# Codecov's patch status, a required check on main, is the coverage gate; nothing here gates it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/lib.sh
@@ -26,7 +26,6 @@ case "$mode" in
     ;;
 esac
 
-coverage_minimum=80
 coverage_report=.build/coverage/lcov.info
 gated_targets=(Sources/DrowsyDockCore Sources/DockOverlayKit)
 # An import may carry attributes (`@preconcurrency`, `@_exported`, `@_spi(Name)`), an access level
@@ -98,7 +97,7 @@ qa_rows_name_real_tests() {
     while IFS= read -r token; do
       class="${token%%.*}"
       if [[ ! $token =~ ^[A-Za-z0-9]+Tests(\.test[A-Za-z0-9]+)?$ ]]; then
-        echo "Manual QA: row $row names $token, which isn't a test class or Class.testMethod" >&2
+        echo "Manual QA: row $row names $token, not a test class or Class.testMethod" >&2
         failed=1
       elif [[ $token == *.* ]]; then
         if ! cat Tests/*/"$class.swift" 2>/dev/null |
@@ -198,123 +197,45 @@ floor_rules() {
   return "$failed"
 }
 
-# The name goes to awk through the environment, because `awk -v` expands backslash escapes.
-changed_lines() {
-  local merge_base="$1" file
-  while IFS= read -r -d '' file; do
-    if git --literal-pathspecs ls-files --error-unmatch -- "$file" >/dev/null 2>&1; then
-      git --literal-pathspecs diff -U0 --no-color "$merge_base" -- "$file" | FILE="$file" awk '
-        /^@@/ {
-          split(substr($3, 2), range, ",")
-          count = (range[2] == "" ? 1 : range[2])
-          for (i = 0; i < count; i++) print ENVIRON["FILE"] "\t" (range[1] + i)
-        }'
-    else
-      FILE="$file" awk '{ print ENVIRON["FILE"] "\t" NR }' "$file"
-    fi
-  done
-}
-
-# lcov paths may use the logical or the physical (symlink-resolved) checkout path. Callers pass
-# both through the environment, because `awk -v` expands backslash escapes.
-repo_relative_path='
-  function repo_relative(file, logical, physical) {
-    if (index(file, physical) == 1) return substr(file, length(physical) + 1)
-    if (index(file, logical) == 1) return substr(file, length(logical) + 1)
-    return ""
-  }'
-
+# Writes the gated files' coverage from the last `swift test --enable-code-coverage` run to
+# $coverage_report, for CI to upload to Codecov. lcov paths may use the logical or the physical
+# (symlink-resolved) checkout path; both reach awk through the environment, because `awk -v`
+# expands backslash escapes.
 write_coverage_report() {
-  local gated="$1" lcov="$2"
-  mkdir -p "$(dirname "$coverage_report")"
-  tr '\0' '\n' <"$gated" >"$work/gated-list"
-  LOGICAL="$PWD/" PHYSICAL="$(pwd -P)/" awk "$repo_relative_path"'
-    BEGIN { logical = ENVIRON["LOGICAL"]; physical = ENVIRON["PHYSICAL"] }
-    FILENAME == ARGV[1] { gated[$0] = 1; next }
-    /^SF:/ {
-      file = repo_relative(substr($0, 4), logical, physical)
-      keep = (file in gated)
-      if (keep) print "SF:" file
-      next
-    }
-    keep { print }
-    /^end_of_record$/ { keep = 0 }' "$work/gated-list" "$lcov" >"$coverage_report"
-}
-
-coverage_gate() {
-  local merge_base bin_path lcov changed gated
-  merge_base="$(git merge-base "${CHECK_BASE:-main}" HEAD)"
+  local bin_path bundle objects=()
+  gated_files | tr '\0' '\n' >"$work/gated-list"
   bin_path="$(swift build --show-bin-path)"
-  lcov="$work/coverage.lcov"
-  changed="$work/changed-lines.txt"
-  gated="$work/gated-files"
-
-  gated_files >"$gated"
-  if [[ ! -s $gated ]]; then
-    echo "No gated files yet."
-    return 0
-  fi
-
   # The native build system links every test target into one DrowsyDockPackageTests bundle;
   # Swift Build (the default from Swift 6.4) builds a bundle per test target. Take them all.
-  local bundle objects=()
   for bundle in "$bin_path"/*.xctest; do
     [[ -d $bundle ]] || continue
     if ((${#objects[@]} > 0)); then objects+=(-object); fi
     objects+=("$bundle/Contents/MacOS/$(basename "$bundle" .xctest)")
   done
   if ((${#objects[@]} == 0)); then
-    echo "Coverage gate: no test bundle under $bin_path."
+    echo "Coverage: no test bundle under $bin_path." >&2
     return 1
   fi
-
-  xcrun llvm-cov export -format=lcov \
-    -instr-profile "$bin_path/codecov/default.profdata" \
-    "${objects[@]}" \
-    >"$lcov"
-  write_coverage_report "$gated" "$lcov"
-  changed_lines "$merge_base" <"$gated" >"$changed"
-
-  # The changed lines come first; `FILENAME == ARGV[1]` still holds when that file is empty, unlike
-  # NR == FNR.
-  LOGICAL="$PWD/" PHYSICAL="$(pwd -P)/" MINIMUM="$coverage_minimum" \
-    awk -F '\t' "$repo_relative_path"'
-    BEGIN { logical = ENVIRON["LOGICAL"]; physical = ENVIRON["PHYSICAL"]; minimum = ENVIRON["MINIMUM"] }
-    FILENAME == ARGV[1] { changed[$1 SUBSEP $2] = 1; changed_files[$1] = 1; next }
+  mkdir -p "$(dirname "$coverage_report")"
+  xcrun llvm-cov export -format=lcov -instr-profile "$bin_path/codecov/default.profdata" \
+    "${objects[@]}" | LOGICAL="$PWD/" PHYSICAL="$(pwd -P)/" awk '
+    function repo_relative(file) {
+      if (index(file, physical) == 1) return substr(file, length(physical) + 1)
+      if (index(file, logical) == 1) return substr(file, length(logical) + 1)
+      return ""
+    }
+    BEGIN { logical = ENVIRON["LOGICAL"]; physical = ENVIRON["PHYSICAL"] }
+    FILENAME == ARGV[1] { gated[$0] = 1; next }
     /^SF:/ {
-      file = repo_relative(substr($0, 4), logical, physical)
-      if (file == "") next
-      under_root++
-      recorded[file] = 1
+      file = repo_relative(substr($0, 4))
+      keep = (file in gated)
+      if (keep) print "SF:" file
       next
     }
-    /^DA:/ {
-      split(substr($0, 4), entry, ",")
-      if (!((file SUBSEP entry[1]) in changed)) next
-      total++
-      if (entry[2] > 0) hit++
-      else missed[file] = missed[file] " " entry[1]
-    }
-    END {
-      if (under_root == 0) {
-        print "Coverage gate: no lcov file lies under " physical "; the path mapping is broken."
-        exit 2
-      }
-      for (f in changed_files) {
-        if (f in recorded) continue
-        print "Coverage gate: " f " has changed lines but no lcov record. Link its target into a test target, or give it executable code."
-        unrecorded = 1
-      }
-      if (unrecorded) exit 1
-      if (total == 0) { print "No executable changed lines in gated files."; exit 0 }
-      percent = hit * 100 / total
-      printf "Changed-line coverage: %d/%d = %.1f%% (minimum %d%%)\n", hit, total, percent, minimum
-      for (f in missed) print "  uncovered " f ":" missed[f]
-      exit (percent < minimum)
-    }' "$changed" "$lcov" || return
-
+    keep { print }
+    /^end_of_record$/ { keep = 0 }' "$work/gated-list" - >"$coverage_report"
   if ! found_or_abort grep -q '^SF:' "$coverage_report"; then
-    echo "Coverage gate: $coverage_report holds no gated file, so CI would upload an empty report."
+    echo "Coverage: $coverage_report holds no gated file, so CI would upload an empty report." >&2
     return 2
   fi
 }
@@ -376,8 +297,8 @@ fi
 step "Tests (with coverage)"
 swift test --enable-code-coverage
 
-step "Coverage of changed lines"
-coverage_gate
+step "Coverage report for Codecov"
+write_coverage_report
 
 step "Bundle"
 dev_app=build/dd/Build/Products/Release/DrowsyDock.app

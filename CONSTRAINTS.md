@@ -20,7 +20,7 @@ Last reviewed: 2026-11-16. Earlier measurements and the reasons behind each chan
 | Format | Zero `swift format lint --strict` findings | every edit, CI |
 | Secrets | GitHub secret scanning with push protection: zero open alerts, every flagged push blocked; no signing files (`.p12`, `.cer`, `.p8` and the like) in the tree | every push (GitHub); every edit, CI (signing files) |
 | Tests | All pass | before commit, CI (without snapshots) |
-| Coverage | At least 80% of changed lines covered in the gated targets (below) | before commit, CI |
+| Coverage | At least 80% of changed lines covered in the gated targets (below) | CI: Codecov's `codecov/patch` status, a required check on `main` |
 | Bundle | `xcodebuild` builds the app; the signature verifies with the hardened runtime and carries **no entitlements** (ADR 0007); `Info.plist` lints | before commit, CI |
 | Release dry run | `scripts/release.sh --dry-run` passes: the ad-hoc `xcodebuild archive` verifies strictly with the hardened runtime, no entitlements and both architectures, and the app in its zip verifies again with the same Bundle checks | before commit, CI |
 | Idle CPU | 60 s average: ≤ 1.0% in `awake`, ≤ 3.0% in `noddingOff`/`asleep` | manual QA: rows 7.9, 9.6 and 9.7 in `docs/manual-qa.md`, a 60 s average with `top` or Activity Monitor |
@@ -35,7 +35,7 @@ Last reviewed: 2026-11-16. Earlier measurements and the reasons behind each chan
 - **Gated**: the files in `gated_targets` in `scripts/check.sh` (today `DrowsyDockCore` and `DockOverlayKit`) that import no AppKit, SpriteKit, IOKit, AX, SwiftUI or ServiceManagement.
 - **Exempt**: thin adapters over those frameworks. Each needs an entry in `docs/manual-qa.md` instead.
 - When you add a pure library target, add it to `gated_targets` in the same change.
-- **Codecov** only reports. CI uploads the gated files' coverage to it, `codecov.yml` keeps its statuses informational, and the changed-line gate in `scripts/check.sh` decides whether a change passes.
+- **Codecov** is the gate. `scripts/check.sh task` writes the gated files' coverage to `.build/coverage/lcov.info`, CI uploads it, and `codecov.yml`'s patch status requires 80% of a change's lines. The project status only reports.
 
 ## Measured, not yet enforced
 

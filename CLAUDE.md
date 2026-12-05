@@ -53,7 +53,7 @@ Read the relevant ADR before changing the area it covers. To change a decision, 
 | 0022, 0029, 0036 | README banner and icon, plain files since 0036 |
 | 0023 | README header icon, copied from `AppIcon.svg` |
 | 0024 | Bundle ID and log subsystem: `app.drowsydock`, typed out, pinned to the plist |
-| 0025 | Coverage to Codecov: gated files, informational, `CODECOV_TOKEN` |
+| 0025, 0037 | Coverage to Codecov: gated files, `CODECOV_TOKEN`; its patch status is the gate (0037) |
 | 0026, 0028 | Release signing and notarization: `release.sh`, its guarded dry run in `check.sh`, `build/release/` |
 | 0033 | Settings: `UserDefaults` checked on load, quiet hours and their checks, what turning the cat off hides |
 
@@ -79,14 +79,15 @@ Ship:    DEVELOPER_ID=… NOTARY_PROFILE=… scripts/release.sh   # owner only, 
 ## Checks
 
 - **`scripts/check.sh fast`**: run it after every edit. It covers compile, format, the CONSTRAINTS floor rules, import rules, the QA row mapping, the release script's syntax and full-path calls, and a refusal of committed signing files. The header of each script says exactly what it checks and what it can't catch.
-- **`scripts/check.sh task`**: run it before every commit. It runs `fast`, then the tests with coverage, the changed-line coverage gate (against `$CHECK_BASE`, default `main`), the app built and signed by `xcodebuild`, and `scripts/release.sh --dry-run` with `security`, `spctl`, `notarytool`, `stapler` and `altool` refused and the app in its zip checked.
+- **`scripts/check.sh task`**: run it before every commit. It runs `fast`, then the tests with coverage and the gated files' lcov report, the app built and signed by `xcodebuild`, and `scripts/release.sh --dry-run` with `security`, `spctl`, `notarytool`, `stapler` and `altool` refused and the app in its zip checked.
 - **CI** (`.github/workflows/ci.yml`) runs `check.sh task` on pushes and PRs to `main`, with snapshots skipped.
   - The `xcode-27` runner label is a preview. If GitHub retires it, the job sits in the queue forever instead of failing. Bump `XCODE_VERSION` when Xcode changes, and `runs-on` when the label or image changes.
   - GitHub's secret scanning with push protection, turned on in the repository's settings, blocks a push that holds a known secret and lists open alerts under Security. CI doesn't scan for secrets.
   - Actions are pinned to commit SHAs, with the tag in a comment.
-  - After `check.sh task` passes, CI uploads `.build/coverage/lcov.info` (the gated files, written by the coverage gate) to Codecov (ADR 0025).
+  - After `check.sh task` passes, CI uploads `.build/coverage/lcov.info` (the gated files, written by `check.sh task`) to Codecov (ADR 0025).
     - Keep the upload the last step that runs on success. The action exports the token as `CC_TOKEN` to the steps after it.
-    - Keep `fail_ci_if_error: true` with `continue-on-error: true`, and keep `codecov.yml`'s statuses informational, so `check.sh` alone decides green.
+    - Codecov's patch status (`target: 80%` in `codecov.yml`) is the coverage gate, and the owner makes `codecov/patch` a required check on `main`. The project status stays informational.
+    - Keep `fail_ci_if_error: true`. The upload has no `continue-on-error`, so a failed upload fails the run.
     - The Codecov CLI is pinned with `version:`. Bump it on purpose, like the other pins.
     - Never move the workflow to `pull_request_target` or `workflow_run`.
 
