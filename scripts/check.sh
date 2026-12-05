@@ -18,12 +18,6 @@ cd "$(dirname "$0")/.."
 
 step() { printf '\n==> %s\n' "$*"; }
 
-# Prints the lines of the given scripts that name a command by an absolute path whose last folder
-# is bin or sbin, bare, quoted or assigned, and returns 0 if there are any. That covers /usr/bin,
-# /usr/local/bin, and Xcode's and the Command Line Tools' usr/bin, where notarytool and stapler
-# live. A stub or shim on PATH can't intercept such a call. A #! line doesn't count. A file it
-# can't read exits 2. A path built at run time, such as one from `xcode-select -p` or
-# $DEVELOPER_DIR, isn't seen.
 calls_by_full_path() {
   local matches status=0
   matches="$(grep -HnE "(^|[[:space:];|&(\`\"'=])(/[[:alnum:]._-]+)*/(s)?bin/" "$@")" || status=$?
@@ -35,9 +29,6 @@ calls_by_full_path() {
   grep -v '^[^:]*:1:#!' <<<"$matches"
 }
 
-# Runs a scan (grep, awk): 0 means it found something, 1 that it found nothing, and any other
-# status (a file it couldn't read) exits 2 rather than reading as "nothing found". Inside a pipe or
-# a process substitution that exit ends only the subshell, so the caller sees 2 as "not found".
 found_or_abort() {
   local status=0
   "$@" || status=$?
@@ -116,8 +107,6 @@ coverage_exempt_files_are_in_manual_qa() {
   return "$failed"
 }
 
-# Every row of docs/manual-qa.md's automated table names a test, and every test it names exists: a
-# class as Tests/*/Class.swift, a method as `func testMethod(` in that file.
 qa_rows_name_real_tests() {
   local failed=0 row cell token class
   while IFS='|' read -r row cell; do
@@ -228,10 +217,8 @@ floor_rules() {
   return "$failed"
 }
 
-# Writes the gated files' coverage from the last `swift test --enable-code-coverage` run to
-# $coverage_report, for CI to upload to Codecov. lcov paths may use the logical or the physical
-# (symlink-resolved) checkout path; both reach awk through the environment, because `awk -v`
-# expands backslash escapes.
+# lcov paths may use the logical or the physical (symlink-resolved) checkout path; both reach awk
+# through the environment, because `awk -v` expands backslash escapes.
 write_coverage_report() {
   local bin_path bundle objects=()
   gated_files | tr '\0' '\n' >"$work/gated-list"
@@ -309,7 +296,6 @@ coverage_exempt_files_are_in_manual_qa
 qa_rows_name_real_tests
 
 step "Signing files"
-# GitHub's secret scanning reads text, so binary signing material needs its own check.
 signing_files="$(git ls-files --cached --others --exclude-standard -- \
   ':(icase)*.p12' ':(icase)*.pfx' ':(icase)*.cer' ':(icase)*.der' ':(icase)*.p8' \
   ':(icase)*.pem' ':(icase)*.key' ':(icase)*.keychain' ':(icase)*.keychain-db' \

@@ -1,7 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- DrowsyDock's app icon: a battery with cat ears, low on charge, eyes closed.
-       App/Assets.xcassets holds it as PNGs. MenuBarGlyph.swift draws the same mark
-       in one colour on this canvas, so move a shape in both. -->
   <defs>
     <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#3A4C80"/>

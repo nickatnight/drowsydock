@@ -33,7 +33,6 @@ case "${1:-}" in
     ;;
 esac
 
-# A dry run only warns about the tree and the tag.
 complain() {
   if $dry_run; then echo "release.sh: warning: $*" >&2; else die "$*"; fi
 }
@@ -71,7 +70,6 @@ if [[ $tag_commit != "$(git rev-parse HEAD)" ]]; then
 fi
 
 artifact="dist/DrowsyDock-$version$artifact_suffix.zip"
-# Past preflight, so a failed run leaves no zip for this version; the checksum comes last.
 rm -f "$artifact" "$artifact.sha256"
 
 step "Archive"
