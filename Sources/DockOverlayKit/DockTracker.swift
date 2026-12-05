@@ -279,14 +279,14 @@ public final class DockTracker {
 
 // docs/manual-qa.md quotes these lines; DockTrackerLogTests pins them.
 extension DockTracker {
-  package static let dockRelaunched = "The Dock relaunched"
-  package static let listDestroyed = "The Dock list was destroyed"
+  static let dockRelaunched = "The Dock relaunched"
+  static let listDestroyed = "The Dock list was destroyed"
 
-  package static func observingListMessage(_ notifications: [String]) -> String {
+  static func observingListMessage(_ notifications: [String]) -> String {
     "Observing the Dock list for: \(notifications)"
   }
 
-  package static func overlayMessage(_ presentation: OverlayPresentation) -> String {
+  static func overlayMessage(_ presentation: OverlayPresentation) -> String {
     "Overlay: \(presentation)"
   }
 }

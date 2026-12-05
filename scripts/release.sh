@@ -51,7 +51,8 @@ else
   if [[ -z ${NOTARY_PROFILE:-} ]]; then
     die "set NOTARY_PROFILE to the profile saved by \`xcrun notarytool store-credentials\`."
   fi
-  if ! security find-identity -v -p codesigning | grep -qF -- "\"$DEVELOPER_ID\""; then
+  identities="$(security find-identity -v -p codesigning)"
+  if ! grep -qF -- "\"$DEVELOPER_ID\"" <<<"$identities"; then
     die "no valid signing identity named \"$DEVELOPER_ID\" in your keychain (docs/release.md)."
   fi
   sign_settings=(CODE_SIGN_IDENTITY="$DEVELOPER_ID" OTHER_CODE_SIGN_FLAGS=--timestamp)

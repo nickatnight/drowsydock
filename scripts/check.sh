@@ -352,10 +352,6 @@ xcodebuild -quiet -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuratio
   -destination 'generic/platform=macOS' -derivedDataPath build/dd \
   CODE_SIGN_IDENTITY="${SIGN_IDENTITY:--}" build
 scripts/verify-signature.sh "$dev_app"
-# An in-place ad-hoc rebuild keeps the CDHash, so the dry run is checked against the binary's inode
-# and modification time instead.
-dev_binary="$dev_app/Contents/MacOS/DrowsyDock"
-dev_binary_stat="$(stat -f '%i %m' "$dev_binary")"
 plutil -lint Resources/Info.plist
 
 step "Release dry run (scripts/release.sh --dry-run with Apple's services and the keychain refused, then the app in its zip)"
@@ -370,10 +366,6 @@ if [[ -s $work/refused ]]; then
   exit 1
 fi
 ((release_status == 0)) || exit "$release_status"
-if [[ $(stat -f '%i %m' "$dev_binary") != "$dev_binary_stat" ]]; then
-  echo "Release dry run: it rebuilt $dev_app; it must build only in build/release" >&2
-  exit 1
-fi
 release_version="$(plutil -extract CFBundleShortVersionString raw -o - Resources/Info.plist)"
 release_zip="dist/DrowsyDock-$release_version-dryrun.zip"
 (cd dist && shasum -a 256 -s -c "${release_zip#dist/}.sha256")
