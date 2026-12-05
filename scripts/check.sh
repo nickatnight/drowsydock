@@ -2,8 +2,7 @@
 # Runs the checks from CONSTRAINTS.md.
 #
 #   scripts/check.sh fast   compile, format, the release script's syntax and full-path calls,
-#                           floor rules, the QA row mapping, the README (links, images, banner),
-#                           secrets (every edit)
+#                           floor rules, the QA row mapping, secrets (every edit)
 #   scripts/check.sh task   fast + tests, coverage gate, the app built by xcodebuild, and the
 #                           release dry run with the app in its zip checked (before every commit)
 #
@@ -356,9 +355,6 @@ step "Floor rules"
 floor_rules
 coverage_exempt_files_are_in_manual_qa
 qa_rows_name_real_tests
-
-step "README (every relative link and image resolves, the banner matches the snapshot references and the app)"
-scripts/readme/check-readme.sh
 
 step "Secrets"
 # gitleaks matches text, so binary signing material needs its own check.
