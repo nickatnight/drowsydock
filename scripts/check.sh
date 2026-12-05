@@ -3,8 +3,9 @@
 #
 #   scripts/check.sh fast   compile, format, the release script's syntax, no command called by
 #                           full path, floor rules, the QA row mapping, no signing files or
-#                           private keys, and only known object types and no Team ID, xcconfig,
-#                           tool override or scheme action in the Xcode project (every edit)
+#                           private keys, and, in the Xcode project, only the object types in
+#                           known_isas and the keys in known_keys, no tracked .xcconfig and no
+#                           scheme action (every edit)
 #   scripts/check.sh task   fast + tests with coverage, the app built by xcodebuild, and the
 #                           release dry run with the app in its zip checked (before every commit)
 #
@@ -325,24 +326,42 @@ if found_or_abort git grep --untracked -I -liE -e "$private_key_header"; then
   exit 1
 fi
 
-step "Xcode project (only today's object types; no Team ID, xcconfig, tool or scheme action)"
-# A build script or rule, a tool override or a scheme action would run inside the release dry
-# run's xcodebuild, out of the shims' reach. The Team ID stays out of the repo.
+step "Xcode project (only the object types in known_isas and the keys in known_keys; no .xcconfig or scheme action)"
+# A build script or rule, a tool override (such as LD, SWIFT_EXEC or per-file compiler flags) or a
+# scheme action would run inside the release dry run's xcodebuild, out of the shims' reach. The
+# Team ID stays out of the repo. plutil parses the objects, so quotes or escapes can't hide a key.
 project=DrowsyDock.xcodeproj/project.pbxproj
+objects="$(plutil -extract objects json -o - "$project")"
 known_isas='PBXBuildFile|PBXFileReference|PBXFileSystemSynchronizedRootGroup'
 known_isas+='|PBXFrameworksBuildPhase|PBXGroup|PBXNativeTarget|PBXProject|PBXResourcesBuildPhase'
 known_isas+='|PBXSourcesBuildPhase'
 known_isas+='|XCBuildConfiguration|XCConfigurationList|XCLocalSwiftPackageReference'
 known_isas+='|XCSwiftPackageProductDependency'
-found_or_abort grep -oE 'isa = [A-Za-z]+' "$project" >"$work/isas" || true
+# Every key the objects hold today: object IDs, the objects' attributes and the build settings.
+known_keys='[0-9A-F]{24}|attributes|buildActionMask|buildConfigurationList|buildConfigurations'
+known_keys+='|BuildIndependentTargetsInParallel|buildPhases|buildRules|buildSettings|children'
+known_keys+='|defaultConfigurationIsVisible|defaultConfigurationName|dependencies'
+known_keys+='|developmentRegion|explicitFileType|files|fileSystemSynchronizedGroups'
+known_keys+='|hasScannedForEncodings|includeInIndex|isa|knownRegions|LastSwiftUpdateCheck'
+known_keys+='|LastUpgradeCheck|mainGroup|minimizedProjectReferenceProxies|name'
+known_keys+='|packageProductDependencies|packageReferences|path|preferredProjectObjectVersion'
+known_keys+='|productName|productRef|productReference|productRefGroup|productType'
+known_keys+='|projectDirPath|projectRoot|relativePath|runOnlyForDeploymentPostprocessing'
+known_keys+='|sourceTree|targets'
+known_keys+='|ALWAYS_SEARCH_USER_PATHS|ARCHS|ASSETCATALOG_COMPILER_APPICON_NAME|CODE_SIGN_IDENTITY'
+known_keys+='|CODE_SIGN_INJECT_BASE_ENTITLEMENTS|CODE_SIGN_STYLE|ENABLE_HARDENED_RUNTIME'
+known_keys+='|INFOPLIST_FILE|MACOSX_DEPLOYMENT_TARGET|ONLY_ACTIVE_ARCH|PRODUCT_BUNDLE_IDENTIFIER'
+known_keys+='|PRODUCT_MODULE_NAME|PRODUCT_NAME|SDKROOT|SWIFT_OPTIMIZATION_LEVEL'
+known_keys+='|SWIFT_TREAT_WARNINGS_AS_ERRORS|SWIFT_VERSION'
+found_or_abort grep -oE '"isa":"[^"]*"' <<<"$objects" >"$work/isas" || true
+found_or_abort grep -oE '"[^"]+":' <<<"$objects" >"$work/keys" || true
 xcconfigs="$(git ls-files '*.xcconfig')"
-if found_or_abort grep -vxE "isa = ($known_isas)" "$work/isas" ||
-  found_or_abort grep -HnE 'DEVELOPMENT_TEAM|DevelopmentTeam|baseConfigurationReference|_EXEC =' \
-    "$project" ||
+if found_or_abort grep -vxE "\"isa\":\"($known_isas)\"" "$work/isas" ||
+  found_or_abort grep -vxE "\"($known_keys)\":" "$work/keys" ||
   found_or_abort grep -HnE 'ExecutionAction' DrowsyDock.xcodeproj/xcshareddata/xcschemes/* ||
   [[ -n $xcconfigs ]]; then
-  echo "Xcode project: remove what is listed above ${xcconfigs:+and $xcconfigs }(a new object" \
-    "type must be added to known_isas on purpose)" >&2
+  echo "Xcode project: remove what is listed above${xcconfigs:+ and $xcconfigs}. To allow a new" \
+    "object type or key on purpose, add it to known_isas or known_keys in scripts/check.sh." >&2
   exit 1
 fi
 
