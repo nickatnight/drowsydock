@@ -10,8 +10,9 @@
 # setup and the whole release sequence. Agents run only --dry-run.
 #
 # A release needs a clean tree and the tag v<CFBundleShortVersionString> at HEAD; a dry run warns
-# instead, and needs no variables, network or keychain. Both archive under build/release/, so the
-# app you build day to day under build/dd/ keeps its own signature. If Apple rejects the upload,
+# instead, and needs no variables, network or keychain. Both stop if App/ holds a git-ignored file
+# other than .DS_Store. Both archive under build/release/, so the app you build day to day under
+# build/dd/ keeps its own signature. If Apple rejects the upload,
 # `stapler staple` finds no ticket and the run stops. notarytool has already printed the
 # submission id, which `xcrun notarytool log` takes. scripts/check.sh task runs the dry run with
 # security, spctl, notarytool, stapler and altool refused.
@@ -64,6 +65,12 @@ if [[ ! $version =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
 fi
 if [[ -n $(git status --porcelain --untracked-files=all) ]]; then
   complain "the working tree has uncommitted changes. Commit or stash them first."
+fi
+# Xcode builds App/ without reading .gitignore, and Swift compiles into the binary, where the
+# file list below can't see it. Xcode leaves .DS_Store out of the app.
+ignored_in_app="$(git ls-files --others --ignored --exclude-standard -- App ':!:**/.DS_Store')"
+if [[ -n $ignored_in_app ]]; then
+  die "remove these git-ignored files from App/, or they go into the app:"$'\n'"$ignored_in_app"
 fi
 tag_commit="$(git rev-parse -q --verify "refs/tags/v$version^{commit}" || true)"
 if [[ $tag_commit != "$(git rev-parse HEAD)" ]]; then
