@@ -3,9 +3,11 @@
 #
 #   scripts/check.sh fast   compile, format, the release script's syntax, no command called by
 #                           full path, floor rules, the QA row mapping, no signing files or
-#                           private keys, no tracked .xcconfig, no scheme action or scheme DTD,
-#                           and no object type, key or path value in the Xcode project outside
-#                           dry_run_safe_isas, dry_run_safe_keys and dry_run_safe_paths (every edit)
+#                           private keys, no tracked .xcconfig, only project.pbxproj and the
+#                           shared DrowsyDock scheme in DrowsyDock.xcodeproj, no action or DTD in
+#                           that scheme, and no object type, key or path value in the project
+#                           outside dry_run_safe_isas, dry_run_safe_keys and dry_run_safe_paths
+#                           (every edit)
 #   scripts/check.sh task   fast + tests with coverage, the app built by xcodebuild, and the
 #                           release dry run with the app in its zip checked (before every commit)
 #
@@ -326,8 +328,18 @@ if found_or_abort git grep --untracked -I -liE -e "$private_key_header"; then
   exit 1
 fi
 
-step "Xcode project (only the types, keys and paths in the dry_run_safe_ lists; no .xcconfig, scheme action or scheme DTD)"
+step "Xcode project (only the types, keys and paths in dry_run_safe_isas, _keys and _paths; no .xcconfig, scheme action or scheme DTD)"
+# xcodebuild also reads a per-user scheme from xcuserdata/, so the folder may hold only these two.
 project=DrowsyDock.xcodeproj/project.pbxproj
+scheme=DrowsyDock.xcodeproj/xcshareddata/xcschemes/DrowsyDock.xcscheme
+project_files="$(git ls-files --cached --others --exclude-standard -- DrowsyDock.xcodeproj)"
+if [[ $(LC_ALL=C sort <<<"$project_files") != "$project"$'\n'"$scheme" || ! -f $project ||
+  ! -f $scheme ]]; then
+  diff <(printf '%s\n' "$project" "$scheme") <(LC_ALL=C sort <<<"$project_files") >&2 || true
+  echo "Xcode project: DrowsyDock.xcodeproj must hold $project and $scheme, and nothing" \
+    "else (< expected, > found)." >&2
+  exit 1
+fi
 objects="$(plutil -extract objects json -o - "$project")"
 dry_run_safe_isas='PBXBuildFile|PBXFileReference|PBXFileSystemSynchronizedRootGroup'
 dry_run_safe_isas+='|PBXFrameworksBuildPhase|PBXGroup|PBXNativeTarget|PBXProject'
@@ -351,24 +363,30 @@ dry_run_safe_keys+='|ONLY_ACTIVE_ARCH|PRODUCT_BUNDLE_IDENTIFIER|PRODUCT_MODULE_N
 dry_run_safe_keys+='|SDKROOT|SWIFT_OPTIMIZATION_LEVEL|SWIFT_TREAT_WARNINGS_AS_ERRORS|SWIFT_VERSION'
 found_or_abort grep -oE '"isa":"[^"]*"' <<<"$objects" >"$work/isas" || true
 found_or_abort grep -oE '"[^"]+":' <<<"$objects" >"$work/keys" || true
-# A path value decides which folders the build reads, so each one is pinned too.
-found_or_abort grep -oE '"(path|relativePath|projectDirPath|projectRoot)":[^,}]*' <<<"$objects" \
-  >"$work/paths" || true
+# A path value decides which files the build reads, so this step pins each one too.
+path_keys='path|relativePath|projectDirPath|projectRoot|sourceTree|INFOPLIST_FILE'
+found_or_abort grep -oE "\"($path_keys)\":[^,}]*" <<<"$objects" >"$work/paths" || true
 dry_run_safe_paths='"path":"(App|DrowsyDock\.app)"|"relativePath":"\."'
-dry_run_safe_paths+='|"(projectDirPath|projectRoot)":""'
+dry_run_safe_paths+='|"(projectDirPath|projectRoot)":""|"sourceTree":"(<group>|BUILT_PRODUCTS_DIR)"'
+dry_run_safe_paths+='|"INFOPLIST_FILE":"Resources\\/Info\.plist"'
 if ! found_or_abort grep -qx '"isa":"PBXProject"' "$work/isas"; then
   echo "Xcode project: found no PBXProject in plutil's output, so these checks read nothing" >&2
   exit 1
 fi
-schemes=(DrowsyDock.xcodeproj/xcshareddata/xcschemes/*)
-# Xcode expands entities, so search the schemes as xmllint expands them, and refuse a DTD.
-expanded_schemes="$(xmllint --noent --nonet "${schemes[@]}")"
+synchronized_trees="$(jq -r '.[] | select(.isa == "PBXFileSystemSynchronizedRootGroup") |
+  .sourceTree' <<<"$objects")"
+if [[ $synchronized_trees != '<group>' ]]; then
+  echo "Xcode project: the App folder's sourceTree must be <group>, not $synchronized_trees" >&2
+  exit 1
+fi
+# Xcode expands entities, so search the scheme as xmllint expands it, and refuse a DTD.
+expanded_scheme="$(xmllint --noent --nonet "$scheme")"
 xcconfigs="$(git ls-files '*.xcconfig')"
 if found_or_abort grep -vxE "\"isa\":\"($dry_run_safe_isas)\"" "$work/isas" ||
   found_or_abort grep -vxE "\"($dry_run_safe_keys)\":" "$work/keys" ||
   found_or_abort grep -vxE "$dry_run_safe_paths" "$work/paths" ||
-  found_or_abort grep -HnE '<!(DOCTYPE|ENTITY)' "${schemes[@]}" ||
-  found_or_abort grep -nE 'ExecutionAction|PreActions|PostActions' <<<"$expanded_schemes" ||
+  found_or_abort grep -HnE '<!(DOCTYPE|ENTITY)' "$scheme" ||
+  found_or_abort grep -nE 'ExecutionAction|PreActions|PostActions' <<<"$expanded_scheme" ||
   [[ -n $xcconfigs ]]; then
   echo "Xcode project: remove what is listed above${xcconfigs:+ and $xcconfigs}. To allow a new" \
     "object type, key or path on purpose, add it to dry_run_safe_isas, dry_run_safe_keys or" \
