@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Runs the checks from CONSTRAINTS.md.
 #
-#   scripts/check.sh fast   compile, format, the release script's syntax and full-path calls,
-#                           floor rules, the QA row mapping, no signing files or PEM private keys,
-#                           only known object types and no Team ID, xcconfig, tool override or
-#                           scheme action in the Xcode project
-#                           (every edit)
+#   scripts/check.sh fast   compile, format, the release script's syntax, no command called by
+#                           full path, floor rules, the QA row mapping, no signing files or
+#                           private keys, and only known object types and no Team ID, xcconfig,
+#                           tool override or scheme action in the Xcode project (every edit)
 #   scripts/check.sh task   fast + tests with coverage, the app built by xcodebuild, and the
 #                           release dry run with the app in its zip checked (before every commit)
 #

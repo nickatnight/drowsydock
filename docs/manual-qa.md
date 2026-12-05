@@ -5,7 +5,7 @@
 1. **Automated**: `swift test`, so `scripts/check.sh task`, runs them on every commit. No grant, no Dock and no screen are needed.
 2. **Manual**: the checklist below, for what needs the real app on the real Dock, hardware, a macOS permission dialog or a human eye.
 
-Every row keeps its number. The table after the checklist maps each automated row to the tests that replaced it; this mapping is how each test names its QA row. Some rows are in both: the table names their tests, and the checklist checks them on the real Dock. `scripts/check.sh fast` fails when a test named here doesn't exist, or when an automated row names none.
+Every row keeps its number. The table after the checklist maps each automated row to the tests that replaced it. It is the only place that ties a test to its QA row. Some rows are in both: the table names their tests, and the checklist checks them on the real Dock. `scripts/check.sh fast` fails when a test named here doesn't exist, or when an automated row names none.
 
 Every Swift file that the coverage gate exempts must be named here in backticks; `scripts/check.sh fast` fails otherwise. The last section lists them.
 
@@ -28,13 +28,15 @@ log stream --level debug --predicate 'subsystem == "app.drowsydock.DrowsyDock"'
 
 `Overlay:` lines, `Frame checks started`/`stopped` and `Power source notification` are debug lines, so `log stream` needs `--level debug` for them. Each `Changed:` line is a status change. `Power source notification` comes with every IOKit callback, including ones that change nothing in the menu.
 
-After a row that changes a Dock setting, put the setting back. To measure idle CPU, use this command. It averages DrowsyDock's CPU over 60 one-second samples and skips `top`'s first sample, which has no earlier sample to compare with. Activity Monitor's % CPU over the same minute also works.
+After a row that changes a Dock setting, put the setting back.
+
+To measure idle CPU, use the command below. It averages DrowsyDock's CPU over 60 one-second samples and skips `top`'s first sample, which has no earlier sample to compare with. Activity Monitor's % CPU over the same minute also works.
 
 ```sh
 top -l 61 -s 1 -stats cpu -pid "$(pgrep -x DrowsyDock)" | awk '/^[0-9.]+ *$/ && k++ {s += $1; n++} END {printf "%.2f%%\n", s / n}'
 ```
 
-Before measuring, close the menu and move the pointer at least 130 points away from the Dock, where the once-a-second frame checks stop. Then wait about 10 s for transitions, fades and frame checks to end. Keep it that way for the whole minute: opening the menu or hovering the Dock adds AppKit's own work and invalidates the run.
+Before measuring, close the menu and move the pointer at least 130 points away from the Dock, where the once-a-second frame checks stop. Then wait about 10 s for transitions, fades and frame checks to end. Keep it that way for the whole minute. Opening the menu or hovering over the Dock adds AppKit's own work and spoils the run.
 
 ## Manual checklist
 
@@ -62,7 +64,7 @@ Choose each level from Debug ▸ Simulate battery and read the menu's first line
 | 3.13 | 5% | `5% · Discharging · Asleep` |
 | 3.14 | 5%, then Charging | `5% · Charging · Waking`, then `5% · Charging · Awake` about 3 s later. |
 | 3.15 | No battery | `No battery detected` |
-| 3.16 | 5%, then Real | The real battery's line, with the history it kept while hidden: not stuck at Asleep, and no wake-up for a plug-in made meanwhile. |
+| 3.16 | 5%, then Real | The real battery's line, as if it had been tracked all along: not stuck at Asleep, and no wake-up for a charger plugged in during the simulation. |
 
 ### The Dock's position, size and auto-hide
 
@@ -117,7 +119,7 @@ The CPU rows use the command under "Before a merge". Don't touch the Mac during 
 | # | Check | Expected |
 |---|---|---|
 | 7.9 | Choose Debug ▸ Simulate battery ▸ 80% (the awake cat), let the app settle and measure idle CPU. | The average is at most 1.0%. Most samples read 0.0, with an occasional single sample of about 3% when the cat blinks. |
-| 9.6 | Measure 80% again on another occasion, such as after the other rows. | The average is at most 1.0%, as in 7.9. If you opened the menu or touched the Dock during the run, run it again. |
+| 9.6 | Measure idle CPU at 80% again on another occasion, such as after the other rows. | The average is at most 1.0%, as in 7.9. If you opened the menu or touched the Dock during the run, run it again. |
 | 9.7 | Choose 15%, let it settle (the nod-off takes 2.2 s) and measure. Then do the same at 5%; the crossfade and the crowd wave there run for up to 4 s at 30 fps. | Each average is at most 3.0% (exception E1 in CONSTRAINTS.md records the last overage). Record each value here. To lower the average, lower `MascotScene.loopFramesPerSecond` (12, ADR 0017). Each frame per second costs about 0.15%, and the rate must divide the display's refresh rate. |
 | 3.7 | On battery at 80%, with the pointer away from the Dock for 10 s, run `sample DrowsyDock 5`. | No timer polls the battery: no `__CFRUNLOOP_IS_CALLING_OUT_TO_A_TIMER_CALLBACK_FUNCTION__` frames, and the main thread waits in `mach_msg`. |
 | 7.6 | Read the sample from 3.7. Then rest the pointer on the Dock. | No timer fires, and the log's last frame-check line is `Frame checks stopped`. With the pointer on the Dock: `Frame checks started`. |

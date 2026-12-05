@@ -23,7 +23,7 @@ Read [CONSTRAINTS.md](CONSTRAINTS.md) before writing code. Never weaken it to ma
 ### Things that are easy to miss
 
 - **Logging.** Every log line goes through `MirroredLogger`, the only file allowed to import `os`. Every message is public, so never log user data.
-- **Xcode scheme.** SwiftPM makes its own scheme named `DrowsyDock`, which builds only the library. `-scheme DrowsyDock` builds the app instead only because `DrowsyDock.xcodeproj/xcshareddata/xcschemes/DrowsyDock.xcscheme` exists, so keep that file. The app target's module is named `DrowsyDockMain` so that it doesn't clash with the library's module, `DrowsyDock`.
+- **Xcode scheme.** SwiftPM makes its own scheme named `DrowsyDock`, which builds only the library. The shared scheme file `DrowsyDock.xcodeproj/xcshareddata/xcschemes/DrowsyDock.xcscheme` makes `-scheme DrowsyDock` build the app, not the library, so keep that file. The app target's module is named `DrowsyDockMain` so that it doesn't clash with the library's module, `DrowsyDock`.
 - **Icon.** `Resources/AppIcon.svg` is the source. Nothing regenerates or checks the app icon's PNGs, the README's copy or the menu-bar glyph, so after changing the SVG, update all three by hand:
   1. Render the app icon's PNGs: `for n in 16 32 64 128 256 512 1024; do sips -s format png -z $n $n Resources/AppIcon.svg --out App/Assets.xcassets/AppIcon.appiconset/icon_$n.png; done`. `xcodebuild` compiles them into the app.
   2. Copy the SVG for the README: `cp Resources/AppIcon.svg docs/readme/icon.svg`.
@@ -82,11 +82,11 @@ Ship:    DEVELOPER_ID=… NOTARY_PROFILE=… scripts/release.sh   # owner only, 
 
 ## Checks
 
-- **`scripts/check.sh fast`**: run it after every edit. It covers compile, format, the CONSTRAINTS floor rules, import rules, the QA row mapping, the release script's syntax and full-path calls, a check that no signing file (`.p12`, `.cer`, `.p8` and the like) or PEM private key is committed, and a check that the Xcode project holds only the object types it holds today and no `DEVELOPMENT_TEAM`, `.xcconfig`, tool override or scheme action. The header of each script says exactly what it checks and what it can't catch.
+- **`scripts/check.sh fast`**: run it after every edit. It covers compile, format, the CONSTRAINTS floor rules, import rules and the QA row mapping. It also checks the release script's syntax and that the release scripts call no command by its full path. It fails if a signing file (`.p12`, `.cer`, `.p8` and the like) or a private key is committed, or if the Xcode project holds an object type it doesn't hold today, `DEVELOPMENT_TEAM`, an `.xcconfig`, a tool override or a scheme action. The header of each script says exactly what it checks and what it can't catch.
 - **`scripts/check.sh task`**: run it before every commit. It runs `fast`, then the tests with coverage, and writes the gated files' coverage report. Then it builds and signs the app with `xcodebuild`, runs `scripts/release.sh --dry-run` with `security`, `spctl`, `notarytool`, `stapler` and `altool` refused, and checks the app in the dry run's zip.
 - **CI** (`.github/workflows/ci.yml`) runs `check.sh task` on pushes and PRs to `main`, with snapshots skipped.
   - The `xcode-27` runner label is a preview. If GitHub retires it, the job sits in the queue forever instead of failing. Bump `XCODE_VERSION` when Xcode changes, and `runs-on` when the label or image changes.
-  - GitHub's secret scanning with push protection, turned on in the repository's settings, blocks a push that holds a known secret and lists open alerts under Security. CI doesn't scan for secrets.
+  - GitHub's secret scanning with push protection, turned on in the repository's settings, blocks a push that holds a known secret and lists open alerts on the repository's Security tab. CI checks only for signing files and private keys.
   - Actions are pinned to commit SHAs, with the tag in a comment.
   - After `check.sh task` passes, CI uploads `.build/coverage/lcov.info`, the gated files' coverage that `check.sh task` writes, to Codecov (ADR 0025).
     - Keep the upload the last step that runs on success. The action exports the token as `CC_TOKEN` to the steps after it, so keep every later `if: failure()` or `always()` step first-party and pinned.
