@@ -14,7 +14,7 @@ Every Swift file that the coverage gate exempts must be named here in backticks;
 On a clean checkout of the branch you're about to merge, build and open the app, then work through the checklist:
 
 ```sh
-xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release -destination 'generic/platform=macOS' -derivedDataPath build/dd build
+xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release -destination 'generic/platform=macOS' -sdk macosx -derivedDataPath build/dd build
 open build/dd/Build/Products/Release/DrowsyDock.app
 ```
 

@@ -85,7 +85,7 @@ archive=build/release/DrowsyDock.xcarchive
 app="$archive/Products/Applications/DrowsyDock.app"
 rm -rf "$archive"
 xcodebuild -quiet -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release \
-  -destination 'generic/platform=macOS' -derivedDataPath build/release/dd \
+  -destination 'generic/platform=macOS' -sdk macosx -derivedDataPath build/release/dd \
   -archivePath "$archive" "${sign_settings[@]}" archive
 scripts/verify-signature.sh "$app"
 expected_files='Contents/Info.plist

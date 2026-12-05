@@ -224,24 +224,18 @@ floor_rules() {
   return "$failed"
 }
 
-# The native build system links every test target into one DrowsyDockPackageTests bundle;
-# Swift Build (the default from Swift 6.4) builds a bundle per test target. A bundle whose test
-# target was deleted stays in the build folder.
-is_current_test_bundle() {
-  local target
-  target="$(basename "$1" .xctest)"
-  [[ -d $1 && ($target == *PackageTests || -d Tests/$target) ]]
-}
-
 # lcov paths may use the logical or the physical (symlink-resolved) checkout path; both reach awk
 # through the environment, because `awk -v` expands backslash escapes.
 write_coverage_report() {
   local bin_path bundle target objects=()
   gated_files | tr '\0' '\n' >"$work/gated-list"
   bin_path="$(swift build --show-bin-path)"
+  # The native build system links every test target into one DrowsyDockPackageTests bundle;
+  # Swift Build (the default from Swift 6.4) builds a bundle per test target. A bundle whose test
+  # target was deleted stays in the build folder.
   for bundle in "$bin_path"/*.xctest; do
-    if ! is_current_test_bundle "$bundle"; then continue; fi
     target="$(basename "$bundle" .xctest)"
+    if [[ ! -d $bundle || ($target != *PackageTests && ! -d Tests/$target) ]]; then continue; fi
     if ((${#objects[@]} > 0)); then objects+=(-object); fi
     objects+=("$bundle/Contents/MacOS/$target")
   done
@@ -357,6 +351,10 @@ dry_run_safe_keys+='|ONLY_ACTIVE_ARCH|PRODUCT_BUNDLE_IDENTIFIER|PRODUCT_MODULE_N
 dry_run_safe_keys+='|SDKROOT|SWIFT_OPTIMIZATION_LEVEL|SWIFT_TREAT_WARNINGS_AS_ERRORS|SWIFT_VERSION'
 found_or_abort grep -oE '"isa":"[^"]*"' <<<"$objects" >"$work/isas" || true
 found_or_abort grep -oE '"[^"]+":' <<<"$objects" >"$work/keys" || true
+if ! found_or_abort grep -qx '"isa":"PBXProject"' "$work/isas"; then
+  echo "Xcode project: found no PBXProject in plutil's output, so these checks read nothing" >&2
+  exit 1
+fi
 schemes=(DrowsyDock.xcodeproj/xcshareddata/xcschemes/*)
 # Xcode expands entities, so search the schemes as xmllint expands them, and refuse a DTD.
 expanded_schemes="$(xmllint --noent --nonet "${schemes[@]}")"
@@ -386,7 +384,7 @@ write_coverage_report
 step "Bundle"
 dev_app=build/dd/Build/Products/Release/DrowsyDock.app
 xcodebuild -quiet -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release \
-  -destination 'generic/platform=macOS' -derivedDataPath build/dd \
+  -destination 'generic/platform=macOS' -sdk macosx -derivedDataPath build/dd \
   CODE_SIGN_IDENTITY="${SIGN_IDENTITY:--}" build
 scripts/verify-signature.sh "$dev_app"
 plutil -lint Resources/Info.plist
