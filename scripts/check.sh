@@ -8,10 +8,11 @@
 #   scripts/check.sh task   fast + tests with coverage, the app built by xcodebuild, and the
 #                           release dry run with the app in its zip checked (before every commit)
 #
-# The release dry run runs with shims that refuse security, spctl, notarytool, stapler and altool,
-# and `fast` fails if release.sh or verify-signature.sh names a command by an
-# absolute path in a bin or sbin folder, Xcode's included, which would get past them. A path built
-# at run time, or one in another folder, still would. Nothing runs the real release's Apple steps.
+# The release dry run runs with shims that refuse security, spctl, notarytool, stapler and altool.
+# A command called by its absolute path in a bin or sbin folder, Xcode's included, would get past
+# the shims, so `fast` fails if release.sh or verify-signature.sh calls one that way. A path built
+# at run time, or one in another folder, would still get past them. Nothing runs the real
+# release's Apple steps.
 #
 # task writes the gated files' coverage to .build/coverage/lcov.info, which CI uploads to Codecov.
 # Codecov's patch status, a required check on main, is the coverage gate; nothing here gates it.

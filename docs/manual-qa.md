@@ -1,6 +1,6 @@
 # QA
 
-`docs/manual-qa.md` held 107 rows that the owner worked through by hand at every merge. Job 004 automated most of them, and job 014 turned the rows that a live script used to check back into checklist steps. Two buckets remain:
+`docs/manual-qa.md` held 107 rows that the owner worked through by hand at every merge. Job 004 automated most of them and gave others to a live script. Job 014 deleted that script and made its rows checklist steps again. Two buckets remain:
 
 1. **Automated**: `swift test`, so `scripts/check.sh task`, runs them on every commit. No grant, no Dock and no screen are needed.
 2. **Manual**: the checklist below, for what needs the real app on the real Dock, hardware, a macOS permission dialog or a human eye.
@@ -11,30 +11,30 @@ Every Swift file that the coverage gate exempts must be named here in backticks;
 
 ## Before a merge
 
-Build the branch to merge from a clean tree, open it, and work through the checklist:
+On a clean checkout of the branch you're about to merge, build and open the app, then work through the checklist:
 
-```
+```sh
 xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release -destination 'generic/platform=macOS' -derivedDataPath build/dd build
 open build/dd/Build/Products/Release/DrowsyDock.app
 ```
 
-An ad-hoc signed build is a new app to macOS, so after each build grant DrowsyDock's Accessibility again, as the precondition of the grant section says.
+An ad-hoc signed build is a new app to macOS. After each build, grant DrowsyDock Accessibility access again, as the precondition under "The Accessibility grant dialogs" says.
 
 Watch the log in a second terminal. `log stream` needs an administrator account:
 
-```
+```sh
 log stream --level debug --predicate 'subsystem == "app.drowsydock.DrowsyDock"'
 ```
 
 `Overlay:` lines, `Frame checks started`/`stopped` and `Power source notification` are debug lines, so `log stream` needs `--level debug` for them. Each `Changed:` line is a status change. `Power source notification` comes with every IOKit callback, including ones that change nothing in the menu.
 
-Rows that change the Dock's settings: put each setting back afterwards. Rows that measure idle CPU use this command, which averages DrowsyDock's CPU over 60 one-second samples; it skips `top`'s first sample, which has nothing to compare with. Activity Monitor's % CPU over the same minute also works.
+After a row that changes a Dock setting, put the setting back. To measure idle CPU, use this command. It averages DrowsyDock's CPU over 60 one-second samples and skips `top`'s first sample, which has no earlier sample to compare with. Activity Monitor's % CPU over the same minute also works.
 
-```
+```sh
 top -l 61 -s 1 -stats cpu -pid "$(pgrep -x DrowsyDock)" | awk '/^[0-9.]+ *$/ && k++ {s += $1; n++} END {printf "%.2f%%\n", s / n}'
 ```
 
-Before measuring, close the menu, move the pointer at least 130 points away from the Dock (beyond that the once-a-second frame checks stop) and wait about 10 s, so transitions, fades and frame checks have ended. Keep it that way for the whole minute: opening the menu or hovering the Dock adds AppKit's own work and invalidates the run.
+Before measuring, close the menu and move the pointer at least 130 points away from the Dock, where the once-a-second frame checks stop. Then wait about 10 s for transitions, fades and frame checks to end. Keep it that way for the whole minute: opening the menu or hovering the Dock adds AppKit's own work and invalidates the run.
 
 ## Manual checklist
 
@@ -112,16 +112,16 @@ Zoom into screenshots of the Dock's right end with a bottom Dock (Cmd-Shift-4, t
 
 ### Idle CPU and idle samples
 
-The CPU rows use the command under "Before a merge", hands off for the whole minute.
+The CPU rows use the command under "Before a merge". Don't touch the Mac during the minute it runs.
 
 | # | Check | Expected |
 |---|---|---|
 | 7.9 | Choose Debug ▸ Simulate battery ▸ 80% (the awake cat), let the app settle and measure idle CPU. | The average is at most 1.0%. Most samples read 0.0, with an occasional single sample of about 3% when the cat blinks. |
 | 9.6 | Measure 80% again on another occasion, such as after the other rows. | The average is at most 1.0%, as in 7.9. If you opened the menu or touched the Dock during the run, run it again. |
-| 9.7 | Choose 15%, let it settle (the nod-off takes 2.2 s) and measure. Then do the same at 5%; the crossfade and the crowd wave there run for up to 4 s at 30 fps. | Each average is at most 3.0% (exception E1 in CONSTRAINTS.md records the last overage). Record each value here. `MascotScene.loopFramesPerSecond` (12, ADR 0017) is the lever: each frame per second costs about 0.15%, and the rate must divide the display's refresh rate. |
+| 9.7 | Choose 15%, let it settle (the nod-off takes 2.2 s) and measure. Then do the same at 5%; the crossfade and the crowd wave there run for up to 4 s at 30 fps. | Each average is at most 3.0% (exception E1 in CONSTRAINTS.md records the last overage). Record each value here. To lower the average, lower `MascotScene.loopFramesPerSecond` (12, ADR 0017). Each frame per second costs about 0.15%, and the rate must divide the display's refresh rate. |
 | 3.7 | On battery at 80%, with the pointer away from the Dock for 10 s, run `sample DrowsyDock 5`. | No timer polls the battery: no `__CFRUNLOOP_IS_CALLING_OUT_TO_A_TIMER_CALLBACK_FUNCTION__` frames, and the main thread waits in `mach_msg`. |
-| 7.6 | In the same sample as 3.7, then rest the pointer on the Dock. | No timer fires, and the log's last frame-check line is `Frame checks stopped`. With the pointer on the Dock: `Frame checks started`. |
-| 8.13 | In the same sample as 3.7. Then choose 5%, wait for the snore loop, choose 80%, wait 10 s with the pointer away and sample again. (At 15% and 5% the loops draw at 12 fps on purpose.) | Both samples show no drawing: no `drawFrame`, `displayLinkFired` or `SKCRenderer` frames, and the main thread waits in `mach_msg`. The second covers the loop's ease-out, the crossfade, the veil's fade and the canvas pausing, one after another. |
+| 7.6 | Read the sample from 3.7. Then rest the pointer on the Dock. | No timer fires, and the log's last frame-check line is `Frame checks stopped`. With the pointer on the Dock: `Frame checks started`. |
+| 8.13 | Read the sample from 3.7. Then choose 5%, wait for the snore loop, choose 80%, wait 10 s with the pointer away and sample again. (At 15% and 5% the loops draw at 12 fps on purpose.) | Both samples show no drawing: no `drawFrame`, `displayLinkFired` or `SKCRenderer` frames, and the main thread waits in `mach_msg`. The second covers the loop's ease-out, the crossfade, the veil's fade and the canvas pausing, one after another. |
 
 ### Real charger and Low Power Mode
 

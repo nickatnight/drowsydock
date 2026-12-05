@@ -10,12 +10,12 @@ Read [CONSTRAINTS.md](CONSTRAINTS.md) before writing code. Never weaken it to ma
 |---|---|
 | `Sources/DrowsyDockCore/` | Pure logic and value types, all unit-tested. No AppKit, SpriteKit, IOKit or AX imports. |
 | `Sources/DockOverlayKit/` | Dock geometry (AX), the overlay window, the Accessibility permission, and `MirroredLogger`. Other Dock apps will reuse it, so it knows nothing about batteries or the cat. |
-| `Sources/DrowsyDock/` | The app's code, a library: SwiftUI menu bar and settings, the IOKit adapter, the SpriteKit scene, wiring. |
-| `App/`, `DrowsyDock.xcodeproj` | The Xcode app target (ADR 0034): the `@main` that starts `DrowsyDockApp`, and `Assets.xcassets` with the app icon. `App/` is a synchronized folder, so adding a file there leaves `project.pbxproj` alone. |
+| `Sources/DrowsyDock/` | The app's code, built as a library that `App/` starts. It holds the SwiftUI menu bar and settings, the IOKit adapter, the SpriteKit scene and the wiring. |
+| `App/`, `DrowsyDock.xcodeproj` | The Xcode app target (ADR 0034): the `@main` that starts `DrowsyDockApp`, and `Assets.xcassets` with the app icon. `App/` is a synchronized folder, so Xcode picks up a file added there without any change to `project.pbxproj`. |
 | `Sources/DockOverlayKitTestSupport/` | `FadeRecorder`, which both overlay test targets share (ADR 0019). No product depends on it. |
 | `Resources/` | `Info.plist` and `AppIcon.svg`, the icon source. |
 | `Tests/` | One XCTest target per library, plus `DrowsyDockTests` for the app (snapshot references in `Snapshots/`). |
-| `scripts/` | `check.sh`, `release.sh`, and `verify-signature.sh`, the signature checks they share. None of it goes into the app bundle. |
+| `scripts/` | `check.sh` and `release.sh`, plus `verify-signature.sh`, the signature checks both of them run. None of these go into the app bundle. |
 | `docs/manual-qa.md` | Every QA row: the manual checklist, and the tests that cover each automated row. |
 | `docs/release.md` | The owner's release guide: the membership upgrade, the Developer ID certificate, the notary profile, the release steps. |
 | `docs/adr/` | Decision records. They exist only on the owner's machine: git ignores `docs/` except `manual-qa.md`, `release.md` and `readme/`. |
@@ -23,14 +23,14 @@ Read [CONSTRAINTS.md](CONSTRAINTS.md) before writing code. Never weaken it to ma
 ### Things that are easy to miss
 
 - **Logging.** Every log line goes through `MirroredLogger`, the only file allowed to import `os`. Every message is public, so never log user data.
-- **Xcode scheme.** SwiftPM also makes a `DrowsyDock` scheme, for the library. `-scheme DrowsyDock` builds the app only because `DrowsyDock.xcodeproj/xcshareddata/xcschemes/DrowsyDock.xcscheme` exists, so keep that file. The app target's module is `DrowsyDockMain`, so it doesn't clash with the library's.
-- **Icon.** `Resources/AppIcon.svg` is the source. Two copies of it are made by hand, and nothing regenerates or checks them, so after changing the SVG:
+- **Xcode scheme.** SwiftPM makes its own scheme named `DrowsyDock`, which builds only the library. `-scheme DrowsyDock` builds the app instead only because `DrowsyDock.xcodeproj/xcshareddata/xcschemes/DrowsyDock.xcscheme` exists, so keep that file. The app target's module is named `DrowsyDockMain` so that it doesn't clash with the library's module, `DrowsyDock`.
+- **Icon.** `Resources/AppIcon.svg` is the source. Nothing regenerates or checks the app icon's PNGs, the README's copy or the menu-bar glyph, so after changing the SVG, update all three by hand:
   1. Render the app icon's PNGs: `for n in 16 32 64 128 256 512 1024; do sips -s format png -z $n $n Resources/AppIcon.svg --out App/Assets.xcassets/AppIcon.appiconset/icon_$n.png; done`. `xcodebuild` compiles them into the app.
   2. Copy the SVG for the README: `cp Resources/AppIcon.svg docs/readme/icon.svg`.
-  3. Change `MenuBarGlyph.swift` to match. It draws the same shape on the same canvas for the menu bar, so a shape moved in one moves in the other.
-- **QA rows.** A new QA row goes into `docs/manual-qa.md`, either in the manual checklist or in the automated table, naming the tests that cover it. Every coverage-exempt source file has to be named in `docs/manual-qa.md`.
+  3. Change `MenuBarGlyph.swift` to match. It draws the same shape on the same canvas for the menu bar, so any shape you move in the SVG has to move there too.
+- **QA rows.** A new QA row goes into `docs/manual-qa.md`, either in the manual checklist or in the automated table with the tests that cover it. Every coverage-exempt source file has to be named in `docs/manual-qa.md`.
 - **Settings in tests.** A test that needs settings takes `scratchSettings()`, or in `SettingsStoreTests` its own suite. Each is a `UserDefaults` suite named after the checkout and the test, and cleared before and after use. Never use `.standard`. Never use a fixed name, which two checkouts or `swift test --parallel` would share, or a random one, which leaves a new plist in `~/Library/Preferences` on every run.
-- **README images.** `docs/readme/banner.svg` and `icon.svg` are plain committed files that nothing regenerates or checks (ADR 0036). The banner embeds the pose snapshots as base64 PNGs and shows values from the app: the thresholds, the status line words, the veil, and the crowd wave's timing, "z"s and sparkles. After changing any of those, update the banner by hand. `icon.svg` is a copy of `Resources/AppIcon.svg`. Keep only images the README shows in `docs/readme/`.
+- **README images.** `docs/readme/banner.svg` and `icon.svg` are plain committed files that nothing regenerates or checks (ADR 0036). The banner embeds the pose snapshots as base64 PNGs and copies details from the app: the thresholds, the status line words, the veil, and the crowd wave's timing, "z"s and sparkles. After changing any of those, update the banner by hand. `icon.svg` is a copy of `Resources/AppIcon.svg`. Keep only images the README shows in `docs/readme/`.
 - **Thresholds.** If you change a drowsiness threshold, also check the README's table, tagline, alt text and banner by hand.
 
 ### ADRs
@@ -83,14 +83,14 @@ Ship:    DEVELOPER_ID=… NOTARY_PROFILE=… scripts/release.sh   # owner only, 
 ## Checks
 
 - **`scripts/check.sh fast`**: run it after every edit. It covers compile, format, the CONSTRAINTS floor rules, import rules, the QA row mapping, the release script's syntax and full-path calls, a check that no signing file (`.p12`, `.cer`, `.p8` and the like) or PEM private key is committed, and a check that the Xcode project has no build script phase, scheme action or `DEVELOPMENT_TEAM`. The header of each script says exactly what it checks and what it can't catch.
-- **`scripts/check.sh task`**: run it before every commit. It runs `fast`, then the tests with coverage and the gated files' lcov report, the app built and signed by `xcodebuild`, and `scripts/release.sh --dry-run` with `security`, `spctl`, `notarytool`, `stapler` and `altool` refused and the app in its zip checked.
+- **`scripts/check.sh task`**: run it before every commit. It runs `fast`, then the tests with coverage, and writes the gated files' coverage report. Then it builds and signs the app with `xcodebuild`, runs `scripts/release.sh --dry-run` with `security`, `spctl`, `notarytool`, `stapler` and `altool` refused, and checks the app in the dry run's zip.
 - **CI** (`.github/workflows/ci.yml`) runs `check.sh task` on pushes and PRs to `main`, with snapshots skipped.
   - The `xcode-27` runner label is a preview. If GitHub retires it, the job sits in the queue forever instead of failing. Bump `XCODE_VERSION` when Xcode changes, and `runs-on` when the label or image changes.
   - GitHub's secret scanning with push protection, turned on in the repository's settings, blocks a push that holds a known secret and lists open alerts under Security. CI doesn't scan for secrets.
   - Actions are pinned to commit SHAs, with the tag in a comment.
-  - After `check.sh task` passes, CI uploads `.build/coverage/lcov.info` (the gated files, written by `check.sh task`) to Codecov (ADR 0025).
+  - After `check.sh task` passes, CI uploads `.build/coverage/lcov.info`, the gated files' coverage that `check.sh task` writes, to Codecov (ADR 0025).
     - Keep the upload the last step that runs on success. The action exports the token as `CC_TOKEN` to the steps after it, so keep every later `if: failure()` or `always()` step first-party and pinned.
-    - Codecov's patch status (`target: 80%` in `codecov.yml`) is the coverage gate, and the owner makes `codecov/patch` a required check on `main`. The project status stays informational.
+    - Codecov's patch status (`target: 80%` in `codecov.yml`) is the coverage gate. The owner sets `codecov/patch` as a required check on `main` in the repository's settings. The project status stays informational.
     - Keep `fail_ci_if_error: true`. The upload has no `continue-on-error`, so a failed upload fails the run.
     - The Codecov CLI is pinned with `version:`. Bump it on purpose, like the other pins.
     - Never move the workflow to `pull_request_target` or `workflow_run`.
@@ -103,7 +103,7 @@ Ship:    DEVELOPER_ID=… NOTARY_PROFILE=… scripts/release.sh   # owner only, 
 
 ## Signing
 
-- `DrowsyDock.xcodeproj` signs ad hoc (`CODE_SIGN_IDENTITY = -`), always with the hardened runtime and no entitlements, and builds `arm64` and `x86_64`. `check.sh task` passes `CODE_SIGN_IDENTITY="$SIGN_IDENTITY"` when that is set, so a stable dev identity keeps the Accessibility grant. Scripts never create certificates or write to the keychain; `release.sh` only reads it with `security find-identity`.
+- `DrowsyDock.xcodeproj` signs ad hoc (`CODE_SIGN_IDENTITY = -`), always with the hardened runtime and no entitlements, and builds `arm64` and `x86_64`. When `SIGN_IDENTITY` is set, `check.sh task` passes it as `CODE_SIGN_IDENTITY`. Signing every build with the same development identity keeps the Accessibility grant across rebuilds. Scripts never create certificates or write to the keychain; `release.sh` only reads it with `security find-identity`.
 - `scripts/release.sh` archives into `build/release/` with `xcodebuild archive`, signs with Developer ID, notarizes, staples and zips into `dist/` (ADR 0026). **Agents run it only with `--dry-run`**: ad hoc, no keychain, no network. Never call `notarytool`, `stapler` or `spctl`, and write `TEAMID`, never a real Team ID. `docs/release.md` has the owner's steps.
 
 ## Git

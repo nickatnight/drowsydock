@@ -12,9 +12,9 @@
 # A release needs a clean tree and the tag v<CFBundleShortVersionString> at HEAD; a dry run warns
 # instead, and needs no variables, network or keychain. Both archive under build/release/, so the
 # app you build day to day under build/dd/ keeps its own signature. If Apple rejects the upload,
-# `stapler staple` finds no ticket and the run stops; notarytool has printed the submission id for
-# `xcrun notarytool log`. scripts/check.sh task runs the dry run with security, spctl, notarytool,
-# stapler and altool refused.
+# `stapler staple` finds no ticket and the run stops. notarytool has already printed the
+# submission id, which `xcrun notarytool log` takes. scripts/check.sh task runs the dry run with
+# security, spctl, notarytool, stapler and altool refused.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 step() { printf '\n==> %s\n' "$*"; }

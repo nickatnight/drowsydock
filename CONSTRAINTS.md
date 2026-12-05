@@ -35,7 +35,7 @@ Last reviewed: 2026-12-04. Earlier measurements and the reasons behind each chan
 - **Gated**: the files in `gated_targets` in `scripts/check.sh` (today `DrowsyDockCore` and `DockOverlayKit`) that import no AppKit, SpriteKit, IOKit, AX, SwiftUI or ServiceManagement.
 - **Exempt**: thin adapters over those frameworks. Each needs an entry in `docs/manual-qa.md` instead.
 - When you add a pure library target, add it to `gated_targets` in the same change.
-- **Codecov** is the gate. `scripts/check.sh task` writes the gated files' coverage to `.build/coverage/lcov.info`, CI uploads it, and `codecov.yml`'s patch status requires 80% of a change's lines. The project status only reports.
+- **Codecov** is the gate. `scripts/check.sh task` writes the gated files' coverage to `.build/coverage/lcov.info`, CI uploads it, and `codecov.yml`'s patch status requires 80% of a change's lines in those files to be covered. The project status only reports.
 
 ## Measured, not yet enforced
 
@@ -43,7 +43,7 @@ Last reviewed: 2026-12-04. Earlier measurements and the reasons behind each chan
 |---|---|---|
 | Coverage, `DrowsyDockCore` | Lines 399/399, regions 200/200, functions 66/66, measured at the merge of job 005a (476 tests) with the `check.sh task` profile; the `MirroredLogger` and Mascot CPU rows are still at `cea7bcd`. The `StatusLine` region that couldn't be reached went with the tracker's `.noBattery` phase. | must not fall |
 | Coverage, `MirroredLogger` | Lines 24/25, functions 8/9, measured in job 014 after `mirror` went: the two covered lines that called it are gone, and the one uncovered line is the same | must not fall |
-| Release binary size | 934,112 bytes, universal (arm64 458,976, x86_64 449,792): the binary `xcodebuild archive` writes, which strips the symbol table, measured in job 014. Before that the release shipped the unstripped SwiftPM binary, 1,931,760 bytes at the merge of job 005b (up from 1,482,336 at `cea7bcd` for SwiftUI's Settings window). The unstripped `xcodebuild build` binary under `build/dd/` measures 1,823,328 bytes. | ≤ 20% growth without a stated reason |
+| Release binary size | 934,112 bytes, universal (arm64 458,976, x86_64 449,792), measured in job 014. This is the binary `xcodebuild archive` writes, with its symbol table stripped. Before that the release shipped the unstripped SwiftPM binary, 1,931,760 bytes at the merge of job 005b (up from 1,482,336 at `cea7bcd` for SwiftUI's Settings window). The unstripped `xcodebuild build` binary under `build/dd/` measures 1,823,328 bytes. | ≤ 20% growth without a stated reason |
 | Mascot CPU, test harness | `asleep` loop at 12 fps: 2.51–2.55% (on battery). `awake`: about 0.2%. Leaves out the menu-bar app and the Dock window; the Idle CPU row is the real check. | must not grow |
 
 ## Not applicable
