@@ -18,7 +18,7 @@ Last reviewed: 2026-12-04. Earlier measurements and the reasons behind each chan
 |---|---|---|
 | Compile | Zero errors and zero warnings, Swift 6 language mode | every edit, CI |
 | Format | Zero `swift format lint --strict` findings | every edit, CI |
-| Secrets | GitHub secret scanning with push protection and non-provider patterns: zero open alerts, every flagged push blocked; no signing files (`.p12`, `.cer`, `.p8` and the like) or PEM private keys in the tree | secret scanning: every push, on GitHub; signing files and keys: every edit, CI |
+| Secrets | GitHub secret scanning with non-provider patterns (generic secrets such as private keys): zero open alerts. Push protection blocks a push that holds a known provider's secret; non-provider patterns only raise alerts. No signing files (`.p12`, `.cer`, `.p8` and the like) or PEM private keys in the tree | secret scanning: every push, on GitHub; signing files and keys: every edit, CI |
 | Tests | All pass | before commit, CI (without snapshots) |
 | Coverage | At least 80% of changed lines covered in the gated targets (below) | CI: Codecov's `codecov/patch` status, a required check on `main` |
 | Bundle | `xcodebuild` builds the app; the signature verifies with the hardened runtime and carries **no entitlements** (ADR 0007); `Info.plist` lints | before commit, CI |
