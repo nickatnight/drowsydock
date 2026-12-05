@@ -7,7 +7,7 @@
 
 Every row keeps its number. The table after the checklist maps each automated row to the tests that replaced it. It is the only place that ties a test to its QA row. Some rows are in both: the table names their tests, and the checklist checks them on the real Dock.
 
-`scripts/check.sh fast` fails when a test named here doesn't exist, or when an automated row names none. Every Swift file that the coverage gate exempts must be named here in backticks; `scripts/check.sh fast` fails otherwise. The last section lists them.
+`scripts/check.sh fast` fails when a test named here doesn't exist, when an automated row names none, or when this file doesn't name, in backticks, a Swift file that the coverage gate exempts. The last section lists the exempt files.
 
 ## Before a merge
 

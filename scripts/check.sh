@@ -370,7 +370,8 @@ dry_run_safe_paths='"path":"(App|DrowsyDock\.app)"|"relativePath":"\."'
 dry_run_safe_paths+='|"(projectDirPath|projectRoot)":""|"sourceTree":"(<group>|BUILT_PRODUCTS_DIR)"'
 dry_run_safe_paths+='|"INFOPLIST_FILE":"Resources\\/Info\.plist"'
 if ! found_or_abort grep -qx '"isa":"PBXProject"' "$work/isas"; then
-  echo "Xcode project: found no PBXProject in plutil's output, so these checks read nothing" >&2
+  echo "Xcode project: plutil's output for $project has no PBXProject, so the checks below" \
+    "would pass without checking anything" >&2
   exit 1
 fi
 synchronized_trees="$(jq -r '.[] | select(.isa == "PBXFileSystemSynchronizedRootGroup") |
