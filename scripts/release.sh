@@ -70,6 +70,7 @@ if [[ $tag_commit != "$(git rev-parse HEAD)" ]]; then
 fi
 
 artifact="dist/DrowsyDock-$version$artifact_suffix.zip"
+step "Remove any earlier $artifact, so a run that fails from here leaves none"
 rm -f "$artifact" "$artifact.sha256"
 
 step "Archive"
@@ -90,7 +91,7 @@ else
   xcrun stapler staple "$app"
 fi
 
-step "Package"
+step "Package: the zip, then its checksum, so a zip without one is from an unfinished run"
 mkdir -p dist
 ditto -c -k --keepParent "$app" "$artifact"
 (cd dist && shasum -a 256 "${artifact#dist/}" >"${artifact#dist/}.sha256")
