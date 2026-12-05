@@ -18,7 +18,7 @@ Last reviewed: 2026-11-16. Earlier measurements and the reasons behind each chan
 |---|---|---|
 | Compile | Zero errors and zero warnings, Swift 6 language mode | every edit, CI |
 | Format | Zero `swift format lint --strict` findings | every edit, CI |
-| Secrets | Zero `gitleaks detect` findings | every edit, CI |
+| Secrets | GitHub secret scanning with push protection: zero open alerts, every flagged push blocked; no signing files (`.p12`, `.cer`, `.p8` and the like) in the tree | every push (GitHub); every edit, CI (signing files) |
 | Tests | All pass | before commit, CI (without snapshots) |
 | Coverage | At least 80% of changed lines covered in the gated targets (below) | before commit, CI |
 | Bundle | `xcodebuild` builds the app; the signature verifies with the hardened runtime and carries **no entitlements** (ADR 0007); `Info.plist` lints | before commit, CI |

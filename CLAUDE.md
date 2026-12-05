@@ -49,7 +49,7 @@ Read the relevant ADR before changing the area it covers. To change a decision, 
 | 0016 | How the app is tested (snapshots) |
 | 0018, 0020, 0030, 0035 | Live QA, which is now a manual checklist (0035) |
 | 0019, 0027 | How test helpers reach a module's seams |
-| 0021, 0031 | CI: runner, Xcode pin, snapshot skip, gitleaks installed inline |
+| 0021, 0031, 0037 | CI: runner, Xcode pin, snapshot skip; secret scanning on GitHub (0037) |
 | 0022, 0029, 0036 | README banner and icon, plain files since 0036 |
 | 0023 | README header icon, copied from `AppIcon.svg` |
 | 0024 | Bundle ID and log subsystem: `app.drowsydock`, typed out, pinned to the plist |
@@ -78,11 +78,11 @@ Ship:    DEVELOPER_ID=… NOTARY_PROFILE=… scripts/release.sh   # owner only, 
 
 ## Checks
 
-- **`scripts/check.sh fast`**: run it after every edit. It covers compile, format, the CONSTRAINTS floor rules, import rules, the QA row mapping, the release script's syntax and full-path calls, and the secret scan. The header of each script says exactly what it checks and what it can't catch.
+- **`scripts/check.sh fast`**: run it after every edit. It covers compile, format, the CONSTRAINTS floor rules, import rules, the QA row mapping, the release script's syntax and full-path calls, and a refusal of committed signing files. The header of each script says exactly what it checks and what it can't catch.
 - **`scripts/check.sh task`**: run it before every commit. It runs `fast`, then the tests with coverage, the changed-line coverage gate (against `$CHECK_BASE`, default `main`), the app built and signed by `xcodebuild`, and `scripts/release.sh --dry-run` with `security`, `spctl`, `notarytool`, `stapler` and `altool` refused and the app in its zip checked.
 - **CI** (`.github/workflows/ci.yml`) runs `check.sh task` on pushes and PRs to `main`, with snapshots skipped.
   - The `xcode-27` runner label is a preview. If GitHub retires it, the job sits in the queue forever instead of failing. Bump `XCODE_VERSION` when Xcode changes, and `runs-on` when the label or image changes.
-  - gitleaks scans every branch on `origin`, so a secret on any branch fails every run.
+  - GitHub's secret scanning with push protection, turned on in the repository's settings, blocks a push that holds a known secret and lists open alerts under Security. CI doesn't scan for secrets.
   - Actions are pinned to commit SHAs, with the tag in a comment.
   - After `check.sh task` passes, CI uploads `.build/coverage/lcov.info` (the gated files, written by the coverage gate) to Codecov (ADR 0025).
     - Keep the upload the last step that runs on success. The action exports the token as `CC_TOKEN` to the steps after it.

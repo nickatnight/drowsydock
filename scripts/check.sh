@@ -2,7 +2,7 @@
 # Runs the checks from CONSTRAINTS.md.
 #
 #   scripts/check.sh fast   compile, format, the release script's syntax and full-path calls,
-#                           floor rules, the QA row mapping, secrets (every edit)
+#                           floor rules, the QA row mapping, no signing files (every edit)
 #   scripts/check.sh task   fast + tests, coverage gate, the app built by xcodebuild, and the
 #                           release dry run with the app in its zip checked (before every commit)
 #
@@ -356,8 +356,8 @@ floor_rules
 coverage_exempt_files_are_in_manual_qa
 qa_rows_name_real_tests
 
-step "Secrets"
-# gitleaks matches text, so binary signing material needs its own check.
+step "Signing files"
+# GitHub's secret scanning reads text, so binary signing material needs its own check.
 signing_files="$(git ls-files --cached --others --exclude-standard -- \
   ':(icase)*.p12' ':(icase)*.pfx' ':(icase)*.cer' ':(icase)*.der' ':(icase)*.p8' \
   ':(icase)*.pem' ':(icase)*.key' ':(icase)*.keychain' ':(icase)*.keychain-db' \
@@ -367,16 +367,6 @@ if [[ -n $signing_files ]]; then
   echo "$signing_files" >&2
   exit 1
 fi
-gitleaks detect --redact --no-banner -v
-# `detect` reads only commits, so also scan a copy of the uncommitted and untracked working-tree
-# files. One `gitleaks dir` run over the copy skips build output and ignored files. A finding's
-# path starts with the deleted temp copy (`…/tree/`); drop that prefix to get the path in the repo.
-mkdir "$work/tree"
-while IFS= read -r -d '' file; do
-  if [[ -f $file ]]; then printf '%s\0' "$file"; fi
-done <"$work/files" |
-  tar -cf - --null -T - | tar -xf - -C "$work/tree"
-gitleaks dir --redact --no-banner --log-level warn -v "$work/tree"
 
 if [[ $mode == fast ]]; then
   step "fast checks passed"
