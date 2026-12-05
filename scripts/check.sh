@@ -119,14 +119,12 @@ qa_rows_name_real_tests() {
       if [[ ! $token =~ ^[A-Za-z0-9]+Tests(\.test[A-Za-z0-9]+)?$ ]]; then
         echo "Manual QA: row $row names $token, not a test class or Class.testMethod" >&2
         failed=1
-      elif [[ $token == *.* ]]; then
-        if ! cat Tests/*/"$class.swift" 2>/dev/null |
-          found_or_abort grep -Eq "^[[:space:]]*func ${token#*.}\("; then
-          echo "Manual QA: row $row names $token, which no test file defines" >&2
-          failed=1
-        fi
       elif ! compgen -G "Tests/*/$class.swift" >/dev/null; then
-        echo "Manual QA: row $row names test class $token, which has no file under Tests/" >&2
+        echo "Manual QA: row $row names test class $class, which has no file under Tests/" >&2
+        failed=1
+      elif [[ $token == *.* ]] &&
+        ! found_or_abort grep -Eq "^[[:space:]]*func ${token#*.}\(" Tests/*/"$class.swift"; then
+        echo "Manual QA: row $row names $token, which no test file defines" >&2
         failed=1
       fi
     done < <(grep -oE '`[^`]+`' <<<"$cell" | tr -d '`')
