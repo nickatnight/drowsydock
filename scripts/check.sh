@@ -224,17 +224,24 @@ floor_rules() {
   return "$failed"
 }
 
+# The native build system links every test target into one DrowsyDockPackageTests bundle;
+# Swift Build (the default from Swift 6.4) builds a bundle per test target. A bundle whose test
+# target was deleted stays in the build folder.
+is_current_test_bundle() {
+  local target
+  target="$(basename "$1" .xctest)"
+  [[ -d $1 && ($target == *PackageTests || -d Tests/$target) ]]
+}
+
 # lcov paths may use the logical or the physical (symlink-resolved) checkout path; both reach awk
 # through the environment, because `awk -v` expands backslash escapes.
 write_coverage_report() {
   local bin_path bundle target objects=()
   gated_files | tr '\0' '\n' >"$work/gated-list"
   bin_path="$(swift build --show-bin-path)"
-  # The native build system links every test target into one DrowsyDockPackageTests bundle;
-  # Swift Build (the default from Swift 6.4) builds a bundle per test target.
   for bundle in "$bin_path"/*.xctest; do
+    if ! is_current_test_bundle "$bundle"; then continue; fi
     target="$(basename "$bundle" .xctest)"
-    if [[ ! -d $bundle || ($target != *PackageTests && ! -d Tests/$target) ]]; then continue; fi
     if ((${#objects[@]} > 0)); then objects+=(-object); fi
     objects+=("$bundle/Contents/MacOS/$target")
   done
