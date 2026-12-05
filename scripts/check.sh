@@ -3,7 +3,8 @@
 #
 #   scripts/check.sh fast   compile, format, the release script's syntax and full-path calls,
 #                           floor rules, the QA row mapping, no signing files or PEM private keys,
-#                           no build script, scheme action or Team ID in the Xcode project
+#                           only known object types and no Team ID, xcconfig, tool override or
+#                           scheme action in the Xcode project
 #                           (every edit)
 #   scripts/check.sh task   fast + tests with coverage, the app built by xcodebuild, and the
 #                           release dry run with the app in its zip checked (before every commit)
@@ -321,18 +322,30 @@ if [[ -n $signing_files ]]; then
   exit 1
 fi
 # GitHub's secret scanning doesn't block private-key blocks, so check for them here.
-if found_or_abort git grep --untracked -I -lE -e '-{5}BEGIN[ A-Z0-9_-]*PRIVATE KEY-{5}'; then
+private_key_header='-{5}BEGIN[ A-Z0-9_-]*PRIVATE KEY( BLOCK)?-{5}'
+if found_or_abort git grep --untracked -I -liE -e "$private_key_header"; then
   echo "Secrets: a PEM private key is in the tree (files above)" >&2
   exit 1
 fi
 
-step "Xcode project (no build script, scheme action or Team ID)"
-# Either would run inside the release dry run's xcodebuild, out of the shims' reach.
-if found_or_abort grep -HnE 'PBXShellScriptBuildPhase|DEVELOPMENT_TEAM' \
-  DrowsyDock.xcodeproj/project.pbxproj ||
-  found_or_abort grep -HnE 'ExecutionAction' DrowsyDock.xcodeproj/xcshareddata/xcschemes/*.xcscheme
-then
-  echo "Xcode project: remove the build script phase, scheme action or DEVELOPMENT_TEAM above" >&2
+step "Xcode project (only today's object types; no Team ID, xcconfig, tool or scheme action)"
+# A build script or rule, a tool override or a scheme action would run inside the release dry
+# run's xcodebuild, out of the shims' reach. The Team ID stays out of the repo.
+project=DrowsyDock.xcodeproj/project.pbxproj
+known_isas='PBXBuildFile|PBXFileReference|PBXFileSystemSynchronizedRootGroup'
+known_isas+='|PBXFrameworksBuildPhase|PBXGroup|PBXNativeTarget|PBXProject|PBXResourcesBuildPhase'
+known_isas+='|PBXSourcesBuildPhase'
+known_isas+='|XCBuildConfiguration|XCConfigurationList|XCLocalSwiftPackageReference'
+known_isas+='|XCSwiftPackageProductDependency'
+found_or_abort grep -oE 'isa = [A-Za-z]+' "$project" >"$work/isas" || true
+xcconfigs="$(git ls-files '*.xcconfig')"
+if found_or_abort grep -vxE "isa = ($known_isas)" "$work/isas" ||
+  found_or_abort grep -HnE 'DEVELOPMENT_TEAM|DevelopmentTeam|baseConfigurationReference|_EXEC =' \
+    "$project" ||
+  found_or_abort grep -HnE 'ExecutionAction' DrowsyDock.xcodeproj/xcshareddata/xcschemes/* ||
+  [[ -n $xcconfigs ]]; then
+  echo "Xcode project: remove what is listed above ${xcconfigs:+and $xcconfigs }(a new object" \
+    "type must be added to known_isas on purpose)" >&2
   exit 1
 fi
 

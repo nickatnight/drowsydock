@@ -82,6 +82,19 @@ xcodebuild -quiet -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuratio
   -destination 'generic/platform=macOS' -derivedDataPath build/release/dd \
   -archivePath "$archive" "${sign_settings[@]}" archive
 scripts/verify-signature.sh "$app"
+# Every file in App/ ships, git-ignored ones too, so the app may hold only these.
+expected_files='Contents/Info.plist
+Contents/MacOS/DrowsyDock
+Contents/PkgInfo
+Contents/Resources/AppIcon.icns
+Contents/Resources/Assets.car
+Contents/_CodeSignature/CodeResources'
+bundle_files="$(cd "$app" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)"
+if [[ $bundle_files != "$expected_files" ]]; then
+  diff <(echo "$expected_files") <(echo "$bundle_files") >&2 || true
+  die "the app's files differ from the expected list (< expected, > found). Remove the stray" \
+    "file from App/, or add a new resource to expected_files on purpose."
+fi
 if ! $dry_run; then
   signature="$(codesign -dv --verbose=2 "$app" 2>&1)"
   if ! grep -q '^Authority=Developer ID Application:' <<<"$signature" ||

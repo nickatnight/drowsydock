@@ -11,7 +11,7 @@ Read [CONSTRAINTS.md](CONSTRAINTS.md) before writing code. Never weaken it to ma
 | `Sources/DrowsyDockCore/` | Pure logic and value types, all unit-tested. No AppKit, SpriteKit, IOKit or AX imports. |
 | `Sources/DockOverlayKit/` | Dock geometry (AX), the overlay window, the Accessibility permission, and `MirroredLogger`. Other Dock apps will reuse it, so it knows nothing about batteries or the cat. |
 | `Sources/DrowsyDock/` | The app's code, built as a library that `App/` starts. It holds the SwiftUI menu bar and settings, the IOKit adapter, the SpriteKit scene and the wiring. |
-| `App/`, `DrowsyDock.xcodeproj` | The Xcode app target (ADR 0034): the `@main` that starts `DrowsyDockApp`, and `Assets.xcassets` with the app icon. `App/` is a synchronized folder, so Xcode picks up a file added there without any change to `project.pbxproj`. |
+| `App/`, `DrowsyDock.xcodeproj` | The Xcode app target (ADR 0034): the `@main` that starts `DrowsyDockApp`, and `Assets.xcassets` with the app icon. `App/` is a synchronized folder, so Xcode picks up a file added there without any change to `project.pbxproj`. Every file in it ships in the app, git-ignored ones too, and `release.sh` refuses an app that holds any file beyond the six it expects. |
 | `Sources/DockOverlayKitTestSupport/` | `FadeRecorder`, which both overlay test targets share (ADR 0019). No product depends on it. |
 | `Resources/` | `Info.plist` and `AppIcon.svg`, the icon source. |
 | `Tests/` | One XCTest target per library, plus `DrowsyDockTests` for the app (snapshot references in `Snapshots/`). |
@@ -82,7 +82,7 @@ Ship:    DEVELOPER_ID=… NOTARY_PROFILE=… scripts/release.sh   # owner only, 
 
 ## Checks
 
-- **`scripts/check.sh fast`**: run it after every edit. It covers compile, format, the CONSTRAINTS floor rules, import rules, the QA row mapping, the release script's syntax and full-path calls, a check that no signing file (`.p12`, `.cer`, `.p8` and the like) or PEM private key is committed, and a check that the Xcode project has no build script phase, scheme action or `DEVELOPMENT_TEAM`. The header of each script says exactly what it checks and what it can't catch.
+- **`scripts/check.sh fast`**: run it after every edit. It covers compile, format, the CONSTRAINTS floor rules, import rules, the QA row mapping, the release script's syntax and full-path calls, a check that no signing file (`.p12`, `.cer`, `.p8` and the like) or PEM private key is committed, and a check that the Xcode project holds only the object types it holds today and no `DEVELOPMENT_TEAM`, `.xcconfig`, tool override or scheme action. The header of each script says exactly what it checks and what it can't catch.
 - **`scripts/check.sh task`**: run it before every commit. It runs `fast`, then the tests with coverage, and writes the gated files' coverage report. Then it builds and signs the app with `xcodebuild`, runs `scripts/release.sh --dry-run` with `security`, `spctl`, `notarytool`, `stapler` and `altool` refused, and checks the app in the dry run's zip.
 - **CI** (`.github/workflows/ci.yml`) runs `check.sh task` on pushes and PRs to `main`, with snapshots skipped.
   - The `xcode-27` runner label is a preview. If GitHub retires it, the job sits in the queue forever instead of failing. Bump `XCODE_VERSION` when Xcode changes, and `runs-on` when the label or image changes.
