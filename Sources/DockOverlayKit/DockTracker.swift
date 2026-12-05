@@ -248,7 +248,7 @@ public final class DockTracker {
     awaitedSettledRead = state.awaitsSettledRead
   }
 
-  package func present(_ presentation: OverlayPresentation) {
+  func present(_ presentation: OverlayPresentation) {
     appliedPresentation = presentation
     logger.debug(Self.overlayMessage(presentation))
     onPresentationChange(presentation)
