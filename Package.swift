@@ -6,17 +6,14 @@ let package = Package(
   name: "DrowsyDock",
   platforms: [.macOS(.v14)],
   products: [
-    .executable(name: "DrowsyDock", targets: ["DrowsyDock"]),
+    .library(name: "DrowsyDock", targets: ["DrowsyDock"]),
     .executable(name: "qa-helper", targets: ["qa-helper"]),
   ],
   dependencies: [],
   targets: [
     .target(name: "DockOverlayKit"),
     .target(name: "DrowsyDockCore"),
-    .executableTarget(
-      name: "DrowsyDock",
-      dependencies: ["DockOverlayKit", "DrowsyDockCore"]
-    ),
+    .target(name: "DrowsyDock", dependencies: ["DockOverlayKit", "DrowsyDockCore"]),
     .target(name: "LiveQAKit"),
     .executableTarget(name: "qa-helper", dependencies: ["DockOverlayKit", "LiveQAKit"]),
     .target(name: "DockOverlayKitTestSupport", dependencies: ["DockOverlayKit"]),

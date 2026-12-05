@@ -108,7 +108,7 @@ Before you announce the release, do manual QA row 18.1 in [manual-qa.md](manual-
 | Step | It stops when |
 |---|---|
 | Preflight | `DEVELOPER_ID` or `NOTARY_PROFILE` is unset; `DEVELOPER_ID` doesn't start with `Developer ID Application:` or isn't in `security find-identity -v -p codesigning`; `notarytool`, `stapler`, `ditto` or `spctl` is missing; the tree has uncommitted or untracked files; `v<version>` isn't at `HEAD`. It checks all of these before building. |
-| Build | `scripts/bundle.sh` fails. It builds into `build/release/DrowsyDock.app` (`BUNDLE_DIR=build/release`), so the `build/DrowsyDock.app` you run day to day keeps its own signature. It signs with `DEVELOPER_ID`, the hardened runtime, no entitlements, and Apple's secure timestamp (`SIGN_TIMESTAMP=1`). |
+| Build | `xcodebuild` fails. It builds under `build/release/`, so the app you build day to day under `build/dd/` keeps its own signature. It signs with `DEVELOPER_ID`, the hardened runtime, no entitlements, and Apple's secure timestamp (`OTHER_CODE_SIGN_FLAGS=--timestamp`). |
 | Verify | `codesign --verify --strict --deep` fails; the hardened runtime is missing; there are entitlements; the binary lacks `arm64` or `x86_64`; the first authority isn't `Developer ID Application`; `TeamIdentifier` isn't set; there is no `Timestamp=`. |
 | Notarize | `notarytool submit --wait --timeout 2h` answers anything but `Accepted`. The script then prints the notary log. If Apple hasn't finished after 2 hours, it stops and prints the `notarytool info` command for the submission instead. |
 | Staple and assess | `stapler staple` or `stapler validate` fails, or `spctl --assess --type execute -v` doesn't report `source=Notarized Developer ID`. |
@@ -128,8 +128,8 @@ The log is JSON. Read its `issues` list: each issue has a `severity`, the `path`
 
 | Message | Cause |
 |---|---|
-| The signature does not include a secure timestamp. | The build was signed without `--timestamp`. `release.sh` sets `SIGN_TIMESTAMP=1`, so check that `bundle.sh` still passes it. |
-| The executable does not have the hardened runtime enabled. | `--options runtime` is missing from `bundle.sh`'s `codesign` line. |
+| The signature does not include a secure timestamp. | The build was signed without `--timestamp`. Check that `release.sh` still passes `OTHER_CODE_SIGN_FLAGS=--timestamp` to `xcodebuild`. |
+| The executable does not have the hardened runtime enabled. `ENABLE_HARDENED_RUNTIME = YES` is missing from the app target's build settings in `DrowsyDock.xcodeproj`. |
 | The binary is not signed with a valid Developer ID certificate. | The certificate expired, was revoked, or isn't a Developer ID Application certificate. |
 
 To see earlier submissions and their IDs: `xcrun notarytool history --keychain-profile drowsydock-notary`. If the script stopped because Apple hadn't finished after 2 hours, check that submission with `xcrun notarytool info SUBMISSION_ID --keychain-profile drowsydock-notary`, and run the script again once it shows `Accepted` or a rejection. A new run submits again.

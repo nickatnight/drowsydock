@@ -594,13 +594,13 @@ preflight() {
 preflight_app() {
   say "The app must be a fresh bundle of this checkout: clean sources, built after the last commit."
   if ! $dry_run; then
-    if [[ -n $(git status --porcelain -- Sources Resources Package.swift scripts/bundle.sh) ]]; then
-      say "Sources have uncommitted changes; commit or stash them, then run scripts/bundle.sh." >&2
+    if [[ -n $(git status --porcelain -- App Sources Resources Package.swift DrowsyDock.xcodeproj) ]]; then
+      say "Sources have uncommitted changes; commit or stash them, then build with xcodebuild (CLAUDE.md)." >&2
       exit 1
     fi
     if [[ ! -x $app/Contents/MacOS/DrowsyDock ]] ||
       (($(stat -f %m "$app/Contents/MacOS/DrowsyDock") < $(git log -1 --format=%ct))); then
-      say "build/DrowsyDock.app is missing or older than the last commit; run scripts/bundle.sh." >&2
+      say "$app is missing or older than the last commit; build it with xcodebuild (CLAUDE.md)." >&2
       exit 1
     fi
   fi

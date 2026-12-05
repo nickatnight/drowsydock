@@ -1,10 +1,14 @@
 import SwiftUI
 
-@main
-struct DrowsyDockApp: App {
+/// The menu-bar app. The Xcode app target's `@main` starts it.
+public struct DrowsyDockApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
-  var body: some Scene {
+  /// Creates the app; SwiftUI calls it once at launch.
+  public init() {}
+
+  /// The menu-bar extra and the Settings window.
+  public var body: some Scene {
     MenuBarExtra {
       MenuContent(coordinator: appDelegate.coordinator)
     } label: {

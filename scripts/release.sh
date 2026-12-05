@@ -12,7 +12,7 @@
 #
 # A release needs a clean tree and the tag v<CFBundleShortVersionString> at HEAD. A dry run warns
 # about both instead, and needs no variables, network or keychain. Both build into build/release/,
-# so the build/DrowsyDock.app you run keeps its own signature.
+# so the app you build day to day, under build/dd/, keeps its own signature.
 #
 # It can't tell in advance whether Apple accepts the upload, or whether Gatekeeper on another Mac
 # opens the downloaded zip; the owner checks the first real release by hand (docs/manual-qa.md).
@@ -121,8 +121,7 @@ if [[ $tag_commit != "$head_commit" ]]; then
 fi
 echo "Preflight passed for version $version."
 
-bundle_dir="build/release"
-app="$bundle_dir/DrowsyDock.app"
+app=build/release/Build/Products/Release/DrowsyDock.app
 if $dry_run; then
   artifact="dist/DrowsyDock-$version-dryrun.zip"
 else
@@ -142,10 +141,12 @@ trap 'exit 143' TERM
 
 step "Build"
 if $dry_run; then
-  BUNDLE_DIR="$bundle_dir" SIGN_IDENTITY=- SIGN_TIMESTAMP=0 scripts/bundle.sh
+  sign_settings=(CODE_SIGN_IDENTITY=-)
 else
-  BUNDLE_DIR="$bundle_dir" SIGN_IDENTITY="$DEVELOPER_ID" SIGN_TIMESTAMP=1 scripts/bundle.sh
+  sign_settings=(CODE_SIGN_IDENTITY="$DEVELOPER_ID" OTHER_CODE_SIGN_FLAGS=--timestamp)
 fi
+xcodebuild -quiet -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release \
+  -derivedDataPath build/release "${sign_settings[@]}" build
 
 step "Verify the signature"
 scripts/verify-signature.sh "$app"
@@ -165,8 +166,8 @@ else
     die "the signature has no TeamIdentifier."
   fi
   if ! grep -q '^Timestamp=' <<<"$signature"; then
-    die "the signature has no secure timestamp, which notarization requires (bundle.sh" \
-      "SIGN_TIMESTAMP=1)."
+    die "the signature has no secure timestamp, which notarization requires" \
+      "(OTHER_CODE_SIGN_FLAGS=--timestamp)."
   fi
   echo "${authority#Authority=}, TeamIdentifier, secure timestamp: passed."
 fi

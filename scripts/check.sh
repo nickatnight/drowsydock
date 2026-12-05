@@ -2,14 +2,14 @@
 # Runs the checks from CONSTRAINTS.md.
 #
 #   scripts/check.sh fast   compile, format, the live QA script's checks (dry run, Dock restore,
-#                           log reads), the release script's syntax, full-path calls and
-#                           bundle.sh's refusals, floor rules, the QA row mapping, the README
-#                           (links, images, banner), secrets (every edit)
-#   scripts/check.sh task   fast + tests, coverage gate, bundle, and the release dry run with the
-#                           app in its zip checked (run before every commit)
+#                           log reads), the release script's syntax and full-path calls, floor
+#                           rules, the QA row mapping, the README (links, images, banner),
+#                           secrets (every edit)
+#   scripts/check.sh task   fast + tests, coverage gate, the app built by xcodebuild, and the
+#                           release dry run with the app in its zip checked (before every commit)
 #
 # The release dry run runs with shims that refuse security, spctl, notarytool, stapler and altool,
-# and `fast` fails if release.sh, bundle.sh, verify-signature.sh or lib.sh names a command by an
+# and `fast` fails if release.sh, verify-signature.sh or lib.sh names a command by an
 # absolute path in a bin or sbin folder, Xcode's included, which would get past them. A path built
 # at run time, or one in another folder, still would. Nothing runs the real release's Apple steps.
 #
@@ -314,7 +314,7 @@ step "Compile (Swift 6, warnings are errors)"
 swift build --build-tests -Xswiftc -warnings-as-errors
 
 step "Format"
-swift format lint --strict --recursive Sources Tests
+swift format lint --strict --recursive App Sources Tests
 
 step "Live QA script (syntax, a dry run that must touch nothing, the Dock restore on a scratch domain, the log reads over a fixture QA log)"
 bash -n scripts/qa-live.sh
@@ -322,27 +322,12 @@ scripts/qa/check-dry-run.sh
 scripts/qa/check-dock-restore.sh
 scripts/qa/check-app-log.sh
 
-step "Release script (syntax, no command by full path, bundle.sh's refusals; task runs the dry run)"
+step "Release script (syntax, no command by full path; task runs the dry run)"
 bash -n scripts/release.sh
-if calls_by_full_path scripts/release.sh scripts/bundle.sh scripts/verify-signature.sh scripts/lib.sh
-then
+if calls_by_full_path scripts/release.sh scripts/verify-signature.sh scripts/lib.sh; then
   echo "Release script: a command named by its full path gets past the dry run's shims" >&2
   exit 1
 fi
-swift_that_builds_nothing="$work/swift-that-builds-nothing"
-reached_swift_build=97
-mkdir "$swift_that_builds_nothing"
-printf '#!/bin/sh\nexit %s\n' "$reached_swift_build" >"$swift_that_builds_nothing/swift"
-chmod +x "$swift_that_builds_nothing/swift"
-for setting in SIGN_TIMESTAMP=yes BUNDLE_DIR=../outside BUNDLE_DIR=build/../outside; do
-  status=0
-  PATH="$swift_that_builds_nothing:$PATH" env SIGN_IDENTITY=- SIGN_TIMESTAMP=0 "$setting" \
-    scripts/bundle.sh >/dev/null 2>&1 || status=$?
-  if ((status != 2)); then
-    echo "Release script: scripts/bundle.sh with $setting exits $status, not 2" >&2
-    exit 1
-  fi
-done
 
 step "Floor rules"
 floor_rules
@@ -386,11 +371,13 @@ step "Coverage of changed lines"
 coverage_gate
 
 step "Bundle"
-scripts/bundle.sh
-scripts/verify-signature.sh build/DrowsyDock.app
+dev_app=build/dd/Build/Products/Release/DrowsyDock.app
+xcodebuild -quiet -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release \
+  -derivedDataPath build/dd CODE_SIGN_IDENTITY="${SIGN_IDENTITY:--}" build
+scripts/verify-signature.sh "$dev_app"
 # An in-place ad-hoc rebuild keeps the CDHash, so the dry run is checked against the binary's inode
 # and modification time instead.
-dev_binary=build/DrowsyDock.app/Contents/MacOS/DrowsyDock
+dev_binary="$dev_app/Contents/MacOS/DrowsyDock"
 dev_binary_stat="$(stat -f '%i %m' "$dev_binary")"
 plutil -lint Resources/Info.plist
 
@@ -407,7 +394,7 @@ if [[ -s $work/refused ]]; then
 fi
 ((release_status == 0)) || exit "$release_status"
 if [[ $(stat -f '%i %m' "$dev_binary") != "$dev_binary_stat" ]]; then
-  echo "Release dry run: it rebuilt build/DrowsyDock.app; it must build only in build/release" >&2
+  echo "Release dry run: it rebuilt $dev_app; it must build only in build/release" >&2
   exit 1
 fi
 release_version="$(plutil -extract CFBundleShortVersionString raw -o - Resources/Info.plist)"

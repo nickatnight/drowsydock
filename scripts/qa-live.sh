@@ -27,7 +27,7 @@
 # samples are deleted once their checks pass, and kept as evidence when they fail. Every process
 # started from your terminal inherits its Accessibility and Screen Recording grants: consider a
 # terminal profile used only for this run, and revoking the grants afterwards. The run quits and
-# relaunches build/DrowsyDock.app only.
+# relaunches build/dd/Build/Products/Release/DrowsyDock.app only.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
@@ -35,7 +35,7 @@ root="$PWD"
 qa_dir="${QA_DIR:-$root/build/qa}"
 report="$qa_dir/report.md"
 run_log="$qa_dir/app.log"
-app="$root/build/DrowsyDock.app"
+app="$root/build/dd/Build/Products/Release/DrowsyDock.app"
 app_binary="$app/Contents/MacOS/DrowsyDock"
 helper="${QA_HELPER:-$root/.build/release/qa-helper}"
 

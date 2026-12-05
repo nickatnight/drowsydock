@@ -23,8 +23,9 @@
 ## Quick start
 
 ```sh
-scripts/bundle.sh             # builds build/DrowsyDock.app, universal, ad-hoc signed
-open build/DrowsyDock.app
+xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release \
+  -derivedDataPath build/dd build    # universal, ad-hoc signed
+open build/dd/Build/Products/Release/DrowsyDock.app
 ```
 
 DrowsyDock has no Dock icon. It lives in the menu bar as a small battery with cat ears. The cat appears once the app has Accessibility access, below.
@@ -40,7 +41,7 @@ DrowsyDock reads the Dock's position and size through Accessibility, to put the 
 
 Turning it off hides the cat again.
 
-`scripts/bundle.sh` signs ad hoc, so each rebuild is a new app to macOS and needs a new grant. If the old DrowsyDock entry shows as on but the menu still says Grant Accessibility…, remove the entry with − and grant again.
+The Xcode project signs ad hoc, so each rebuild is a new app to macOS and needs a new grant. If the old DrowsyDock entry shows as on but the menu still says Grant Accessibility…, remove the entry with − and grant again.
 
 ## How it behaves
 
@@ -94,16 +95,16 @@ DrowsyDock keeps its settings in `~/Library/Preferences/app.drowsydock.DrowsyDoc
 | `swift test --enable-code-coverage` | The tests, with coverage |
 | `RECORD_SNAPSHOTS=1 swift test` | Rewrites the snapshot references, then fails on purpose |
 | `swift format lint --strict --recursive Sources Tests` | The format lint. `swift format --in-place --recursive Sources Tests` fixes most findings. |
-| `scripts/bundle.sh` | `build/DrowsyDock.app`, universal, signed with `$SIGN_IDENTITY` (default `-`, ad hoc) and the hardened runtime |
-| `scripts/check.sh fast` | Compile, format lint, the live QA script's checks, the release script's syntax, full-path calls and `bundle.sh`'s refusals, the floor rules from CONSTRAINTS.md, the QA row mapping, the README's links, banner and icon, and the secret scan. Run it after every edit. |
-| `scripts/check.sh task` | `fast`, then the tests with coverage, the changed-line coverage gate against `$CHECK_BASE` (default `main`), the signed bundle and the release dry run. Run it before every commit. |
+| `xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release -derivedDataPath build/dd build` | `build/dd/Build/Products/Release/DrowsyDock.app`, universal, signed ad hoc with the hardened runtime |
+| `scripts/check.sh fast` | Compile, format lint, the live QA script's checks, the release script's syntax and full-path calls, the floor rules from CONSTRAINTS.md, the QA row mapping, the README's links, banner and icon, and the secret scan. Run it after every edit. |
+| `scripts/check.sh task` | `fast`, then the tests with coverage, the changed-line coverage gate against `$CHECK_BASE` (default `main`), the app built and signed by `xcodebuild`, and the release dry run. Run it before every commit. |
 | `scripts/release.sh --dry-run` | Builds `build/release/DrowsyDock.app` ad hoc, checks its signature and writes `dist/DrowsyDock-<version>-dryrun.zip`, which is not for distribution. The real run, which signs with Developer ID and notarizes, is for the owner only ([docs/release.md](docs/release.md)). |
 | `scripts/readme/banner.sh` | Rebuilds `docs/readme/` (this page's banner and icon) from the snapshot references, `Resources/AppIcon.svg` and the values it reads from the app's Swift sources |
 
 To follow the log without an administrator account:
 
 ```sh
-open build/DrowsyDock.app --args --qa-log && tail -F ~/Library/Logs/DrowsyDock/qa.log
+open build/dd/Build/Products/Release/DrowsyDock.app --args --qa-log && tail -F ~/Library/Logs/DrowsyDock/qa.log
 ```
 
 The snapshot tests compare the cat against PNG references in `Tests/DrowsyDockTests/Snapshots/`. The references were recorded on Apple silicon, so the snapshot tests skip on Intel Macs, and `DROWSYDOCK_SKIP_SNAPSHOTS=1` skips them anywhere. A mismatch writes the actual image and a diff under `.build/snapshot-failures/`.

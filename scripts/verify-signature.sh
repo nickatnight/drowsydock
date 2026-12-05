@@ -21,7 +21,7 @@ fi
 entitlements="$(codesign -d --entitlements - --xml "$app" 2>/dev/null)" ||
   fail "codesign can't read its entitlements."
 if [[ -n $entitlements ]]; then
-  fail "the signature carries entitlements; scripts/bundle.sh signs with none: $entitlements"
+  fail "the signature carries entitlements; the Xcode project signs with none: $entitlements"
 fi
 archs=" $(lipo -archs "$app/Contents/MacOS/DrowsyDock") " || fail "lipo can't read the binary."
 for arch in arm64 x86_64; do

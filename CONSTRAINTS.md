@@ -21,7 +21,7 @@ Last reviewed: 2026-11-16. Earlier measurements and the reasons behind each chan
 | Secrets | Zero `gitleaks detect` findings | every edit, CI |
 | Tests | All pass | before commit, CI (without snapshots) |
 | Coverage | At least 80% of changed lines covered in the gated targets (below) | before commit, CI |
-| Bundle | The app builds; the signature verifies with the hardened runtime and carries **no entitlements** (ADR 0007); `Info.plist` lints | before commit, CI |
+| Bundle | `xcodebuild` builds the app; the signature verifies with the hardened runtime and carries **no entitlements** (ADR 0007); `Info.plist` lints | before commit, CI |
 | Release dry run | `scripts/release.sh --dry-run` passes: the ad-hoc build verifies strictly with the hardened runtime, no entitlements and both architectures, and the app in its zip verifies again with the same Bundle checks | before commit, CI |
 | Idle CPU | 60 s average: ≤ 1.0% in `awake`, ≤ 3.0% in `noddingOff`/`asleep` | manual QA (`scripts/qa-live.sh --only cpu`) |
 
@@ -44,7 +44,7 @@ Last reviewed: 2026-11-16. Earlier measurements and the reasons behind each chan
 | Coverage, `DrowsyDockCore` | Lines 399/399, regions 200/200, functions 66/66, measured at the merge of job 005a (476 tests) with the `check.sh task` profile; the `LiveQAKit`, `MirroredLogger` and Mascot CPU rows are still at `cea7bcd`. The `StatusLine` region that couldn't be reached went with the tracker's `.noBattery` phase. | must not fall |
 | Coverage, `LiveQAKit` | Lines 395/399, functions 82/86 | must not fall |
 | Coverage, `MirroredLogger` | Lines 26/27, functions 8/9 | must not fall |
-| Release binary size | 1,931,760 bytes, universal (arm64 965,104, x86_64 939,920), measured at the merge of job 005b. The step up from 1,482,336 at `cea7bcd` is SwiftUI's code for the Settings window (job 005b). The binary keeps its symbol table; stripping it in `bundle.sh` would shrink it if size ever matters. | ≤ 20% growth without a stated reason |
+| Release binary size | 1,931,760 bytes, universal (arm64 965,104, x86_64 939,920), measured at the merge of job 005b. The step up from 1,482,336 at `cea7bcd` is SwiftUI's code for the Settings window (job 005b). The binary keeps its symbol table. Job 014's `xcodebuild` Release build measured 1,889,232 bytes (arm64 938,960, x86_64 931,312). | ≤ 20% growth without a stated reason |
 | Mascot CPU, test harness | `asleep` loop at 12 fps: 2.51–2.55% (on battery). `awake`: about 0.2%. Leaves out the menu-bar app and the Dock window; the Idle CPU row is the real check. | must not grow |
 
 ## Not applicable

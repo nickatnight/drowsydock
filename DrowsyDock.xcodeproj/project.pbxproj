@@ -1,0 +1,220 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		D0C000000000000000000001 /* DrowsyDock in Frameworks */ = {isa = PBXBuildFile; productRef = D0C000000000000000000002 /* DrowsyDock */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		D0C000000000000000000003 /* DrowsyDock.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DrowsyDock.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		D0C000000000000000000004 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D0C000000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D0C000000000000000000001 /* DrowsyDock in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D0C000000000000000000006 = {
+			isa = PBXGroup;
+			children = (
+				D0C000000000000000000004 /* App */,
+				D0C000000000000000000007 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D0C000000000000000000007 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D0C000000000000000000003 /* DrowsyDock.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		D0C000000000000000000008 /* DrowsyDock */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D0C00000000000000000000B /* Build configuration list for PBXNativeTarget "DrowsyDock" */;
+			buildPhases = (
+				D0C000000000000000000009 /* Sources */,
+				D0C000000000000000000005 /* Frameworks */,
+				D0C00000000000000000000A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D0C000000000000000000004 /* App */,
+			);
+			name = DrowsyDock;
+			packageProductDependencies = (
+				D0C000000000000000000002 /* DrowsyDock */,
+			);
+			productName = DrowsyDock;
+			productReference = D0C000000000000000000003 /* DrowsyDock.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D0C00000000000000000000C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+			};
+			buildConfigurationList = D0C00000000000000000000D /* Build configuration list for PBXProject "DrowsyDock" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = D0C000000000000000000006;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				D0C00000000000000000000E /* XCLocalSwiftPackageReference "." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = D0C000000000000000000007 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D0C000000000000000000008 /* DrowsyDock */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		D0C00000000000000000000A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D0C000000000000000000009 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		D0C00000000000000000000F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = "arm64 x86_64";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		D0C000000000000000000010 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = "arm64 x86_64";
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		D0C000000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				CODE_SIGN_STYLE = Manual;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = Resources/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = app.drowsydock.DrowsyDock;
+				PRODUCT_MODULE_NAME = DrowsyDockMain;
+				PRODUCT_NAME = DrowsyDock;
+			};
+			name = Debug;
+		};
+		D0C000000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				CODE_SIGN_STYLE = Manual;
+				ENABLE_HARDENED_RUNTIME = YES;
+				INFOPLIST_FILE = Resources/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = app.drowsydock.DrowsyDock;
+				PRODUCT_MODULE_NAME = DrowsyDockMain;
+				PRODUCT_NAME = DrowsyDock;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		D0C00000000000000000000B /* Build configuration list for PBXNativeTarget "DrowsyDock" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D0C000000000000000000011 /* Debug */,
+				D0C000000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D0C00000000000000000000D /* Build configuration list for PBXProject "DrowsyDock" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D0C00000000000000000000F /* Debug */,
+				D0C000000000000000000010 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		D0C00000000000000000000E /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		D0C000000000000000000002 /* DrowsyDock */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DrowsyDock;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = D0C00000000000000000000C /* Project object */;
+}
