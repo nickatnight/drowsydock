@@ -3,9 +3,9 @@
 #
 #   scripts/check.sh fast   compile, format, the release script's syntax, no command called by
 #                           full path, floor rules, the QA row mapping, no signing files or
-#                           private keys, and, in the Xcode project, only the object types in
-#                           dry_run_safe_isas and the keys in dry_run_safe_keys, no tracked
-#                           .xcconfig and no scheme action (every edit)
+#                           private keys, no tracked .xcconfig, no scheme action or scheme DTD,
+#                           and no object type or key in the Xcode project outside
+#                           dry_run_safe_isas and dry_run_safe_keys (every edit)
 #   scripts/check.sh task   fast + tests with coverage, the app built by xcodebuild, and the
 #                           release dry run with the app in its zip checked (before every commit)
 #
@@ -332,7 +332,7 @@ if found_or_abort git grep --untracked -I -liE -e "$private_key_header"; then
   exit 1
 fi
 
-step "Xcode project (only dry_run_safe_isas and dry_run_safe_keys; no .xcconfig or scheme action)"
+step "Xcode project (only the types and keys in dry_run_safe_isas and dry_run_safe_keys; no .xcconfig, scheme action or scheme DTD)"
 project=DrowsyDock.xcodeproj/project.pbxproj
 objects="$(plutil -extract objects json -o - "$project")"
 dry_run_safe_isas='PBXBuildFile|PBXFileReference|PBXFileSystemSynchronizedRootGroup'
@@ -357,10 +357,14 @@ dry_run_safe_keys+='|ONLY_ACTIVE_ARCH|PRODUCT_BUNDLE_IDENTIFIER|PRODUCT_MODULE_N
 dry_run_safe_keys+='|SDKROOT|SWIFT_OPTIMIZATION_LEVEL|SWIFT_TREAT_WARNINGS_AS_ERRORS|SWIFT_VERSION'
 found_or_abort grep -oE '"isa":"[^"]*"' <<<"$objects" >"$work/isas" || true
 found_or_abort grep -oE '"[^"]+":' <<<"$objects" >"$work/keys" || true
+schemes=(DrowsyDock.xcodeproj/xcshareddata/xcschemes/*)
+# Xcode expands entities, so search the schemes as xmllint expands them, and refuse a DTD.
+expanded_schemes="$(xmllint --noent --nonet "${schemes[@]}")"
 xcconfigs="$(git ls-files '*.xcconfig')"
 if found_or_abort grep -vxE "\"isa\":\"($dry_run_safe_isas)\"" "$work/isas" ||
   found_or_abort grep -vxE "\"($dry_run_safe_keys)\":" "$work/keys" ||
-  found_or_abort grep -HnE 'ExecutionAction' DrowsyDock.xcodeproj/xcshareddata/xcschemes/* ||
+  found_or_abort grep -HnE '<!(DOCTYPE|ENTITY)' "${schemes[@]}" ||
+  found_or_abort grep -nE 'ExecutionAction|PreActions|PostActions' <<<"$expanded_schemes" ||
   [[ -n $xcconfigs ]]; then
   echo "Xcode project: remove what is listed above${xcconfigs:+ and $xcconfigs}. To allow a new" \
     "object type or key on purpose, add it to dry_run_safe_isas or dry_run_safe_keys in" \
