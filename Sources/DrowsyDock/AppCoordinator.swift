@@ -234,6 +234,7 @@ final class AppCoordinator {
 
 // MARK: - Log messages
 
+// docs/manual-qa.md quotes these lines; AppLogTests pins them.
 extension AppCoordinator {
   static let waveMessage = "The whole Dock nods off"
   static let waveWithoutOverlayMessage =

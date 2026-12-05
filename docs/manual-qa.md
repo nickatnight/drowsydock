@@ -344,12 +344,12 @@ These files import AppKit, SpriteKit, IOKit, SwiftUI or the Accessibility API, o
 
 | File | Checked by |
 |---|---|
-| `DrowsyDockApp`, `AppDelegate` | manual 1.1 to 1.3 |
+| `DrowsyDockApp`, `AppDelegate`, `DrowsyDockMain` | manual 1.1 to 1.3 |
 | `MenuContent` | manual 3.1, 3.9 to 3.16, 3.17, 12.1 |
 | `SettingsView` | `AppCoordinatorTests` for what each control applies (12.4 to 12.8); manual 12.1 to 12.3, 13.1, 14.1 to 14.3 |
 | `LaunchAtLogin` | `LaunchAtLoginTests`: a failure is logged as its error's domain and code only; manual 14.1 to 14.3 |
 | `MenuBarGlyph` | `MenuBarGlyphTests`: a template image, its size and VoiceOver label, and a snapshot of the mark |
-| `AppCoordinator` | `AppCoordinatorTests`; manual 4.1 to 4.5, 15.1, 15.2 |
+| `AppCoordinator` | `AppCoordinatorTests`, and `AppLogTests` for the lines the checklist quotes; manual 4.1 to 4.5, 15.1, 15.2 |
 | `BatteryMonitor` | `AppCoordinatorTests`; manual 3.0, 3.1, 3.9 to 3.16, 3.2, 3.5, 3.6, 15.1, 15.2 |
 | `IOKitPowerSource` | manual 3.0, 3.1, 3.2, 3.2a, 3.5, 3.8, 3.8a |
 | `MascotOverlay` | `AppCoordinatorTests`, `PoseSnapshotTests`, `CrowdWaveSnapshotTests`, `SceneHostViewTests` |
@@ -359,7 +359,7 @@ These files import AppKit, SpriteKit, IOKit, SwiftUI or the Accessibility API, o
 | `SceneHostView` | `SceneHostViewTests`; manual 3.7, 7.6, 8.13, 7.9, 9.6, 9.7 |
 | `DockTracker+DockTracking` | `AppCoordinatorTests` (it lets them use a fake tracker) |
 | `OverlayWindow` | `OverlayWindowTests`; manual 6.4, 6.5, 7.7 |
-| `DockTracker`, `DockReader` | `DockTrackerTests` and `DockGeometryTests` for their decisions; manual 5.1 to 5.5, 7.1 to 7.8b, 8.11, 8.12, 7.13, 7.14 |
+| `DockTracker`, `DockReader` | `DockTrackerTests` and `DockGeometryTests` for their decisions, `DockTrackerLogTests` for the lines the checklist quotes; manual 5.1 to 5.5, 7.1 to 7.8b, 8.11, 8.12, 7.13, 7.14 |
 | `AccessibilityPermission` | manual 4.1 to 4.5 |
 | `LogSubsystem` | `LogSubsystemTests`: the subsystem equals `CFBundleIdentifier` in `Resources/Info.plist` |
 | `FadeRecorder` | A test helper, not app code: `OverlayWindowTests` and `AppCoordinatorTests` run through it |

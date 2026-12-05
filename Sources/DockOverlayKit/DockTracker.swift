@@ -277,6 +277,7 @@ public final class DockTracker {
 
 // MARK: - Log messages
 
+// docs/manual-qa.md quotes these lines; DockTrackerLogTests pins them.
 extension DockTracker {
   package static let dockRelaunched = "The Dock relaunched"
   package static let listDestroyed = "The Dock list was destroyed"

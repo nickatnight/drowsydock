@@ -105,13 +105,14 @@ coverage_exempt_files_are_in_manual_qa() {
       echo "Manual QA: $file is exempt from coverage but docs/manual-qa.md never names \`$name\`" >&2
       failed=1
     fi
-  done < <(swift_files_under Sources)
+  done < <(swift_files_under App Sources)
   return "$failed"
 }
 
 qa_rows_name_real_tests() {
-  local failed=0 row cell token class
+  local failed=0 rows=0 row cell token class
   while IFS='|' read -r row cell; do
+    rows=$((rows + 1))
     if [[ $cell != *'`'* ]]; then
       echo "Manual QA: row $row names no test" >&2
       failed=1
@@ -132,6 +133,10 @@ qa_rows_name_real_tests() {
     done < <(grep -oE '`[^`]+`' <<<"$cell" | tr -d '`')
   done < <(sed -n '/^## Automated rows/,/^## Coverage/p' docs/manual-qa.md |
     awk -F'|' 'NF > 4 && $2 ~ /[0-9]/ {gsub(/ /, "", $2); print $2 "|" $4}')
+  if ((rows == 0)); then
+    echo "Manual QA: no automated rows found under \`## Automated rows\`" >&2
+    failed=1
+  fi
   return "$failed"
 }
 
@@ -220,15 +225,17 @@ floor_rules() {
 # lcov paths may use the logical or the physical (symlink-resolved) checkout path; both reach awk
 # through the environment, because `awk -v` expands backslash escapes.
 write_coverage_report() {
-  local bin_path bundle objects=()
+  local bin_path bundle target objects=()
   gated_files | tr '\0' '\n' >"$work/gated-list"
   bin_path="$(swift build --show-bin-path)"
   # The native build system links every test target into one DrowsyDockPackageTests bundle;
-  # Swift Build (the default from Swift 6.4) builds a bundle per test target. Take them all.
+  # Swift Build (the default from Swift 6.4) builds a bundle per test target. Take every one whose
+  # target still exists.
   for bundle in "$bin_path"/*.xctest; do
-    [[ -d $bundle ]] || continue
+    target="$(basename "$bundle" .xctest)"
+    if [[ ! -d $bundle || ($target != *PackageTests && ! -d Tests/$target) ]]; then continue; fi
     if ((${#objects[@]} > 0)); then objects+=(-object); fi
-    objects+=("$bundle/Contents/MacOS/$(basename "$bundle" .xctest)")
+    objects+=("$bundle/Contents/MacOS/$target")
   done
   if ((${#objects[@]} == 0)); then
     echo "Coverage: no test bundle under $bin_path." >&2
