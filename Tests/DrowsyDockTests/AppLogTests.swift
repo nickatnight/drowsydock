@@ -5,8 +5,6 @@ import XCTest
 
 @testable import DrowsyDock
 
-// docs/manual-qa.md tells the owner which of these lines to look for in `log stream`, so a change
-// to one has to change the checklist too.
 @MainActor
 final class AppLogTests: XCTestCase {
   private var logged: [String] = []
@@ -43,7 +41,6 @@ final class AppLogTests: XCTestCase {
     return coordinator
   }
 
-  // Rows 3.0, 4.3 and 11.6.
   func testLaunchingAndFallingAsleepWithTheDockHiddenLogTheChecklistsLines() {
     recordTheUnifiedLog()
 
@@ -63,7 +60,6 @@ final class AppLogTests: XCTestCase {
     )
   }
 
-  // Row 11.5.
   func testFallingAsleepWithTheCatShownLogsTheWave() {
     recordTheUnifiedLog()
     let dock = DockFixture.left
@@ -76,7 +72,6 @@ final class AppLogTests: XCTestCase {
     XCTAssertEqual(logged.last, "The whole Dock nods off")
   }
 
-  // Rows 4.1, 4.3 and 4.5.
   func testTheGrantLineSaysWhetherAccessibilityIsGranted() {
     XCTAssertEqual(
       AppCoordinator.accessibilityMessage(isGranted: true), "Accessibility granted: true")
@@ -84,7 +79,6 @@ final class AppLogTests: XCTestCase {
       AppCoordinator.accessibilityMessage(isGranted: false), "Accessibility granted: false")
   }
 
-  // Row 5.4.
   func testOnlyAnAutoHiddenDocksGeometryLineSaysHiddenTrue() {
     let autoHiddenDock = DockGeometry(
       listFrame: AXRect(

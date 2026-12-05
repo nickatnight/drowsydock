@@ -248,7 +248,6 @@ public final class DockTracker {
     awaitedSettledRead = state.awaitsSettledRead
   }
 
-  // Package-wide so tests can see the line it logs for every overlay change.
   package func present(_ presentation: OverlayPresentation) {
     appliedPresentation = presentation
     logger.debug(Self.overlayMessage(presentation))

@@ -66,8 +66,6 @@ fi
 if [[ -n $(git status --porcelain --untracked-files=all) ]]; then
   complain "the working tree has uncommitted changes. Commit or stash them first."
 fi
-# Xcode builds App/ without reading .gitignore, and Swift compiles into the binary, where the
-# file list below can't see it. Xcode leaves .DS_Store out of the app.
 ignored_in_app="$(git ls-files --others --ignored --exclude-standard -- App ':!:**/.DS_Store')"
 if [[ -n $ignored_in_app ]]; then
   die "remove these git-ignored files from App/, or they go into the app:"$'\n'"$ignored_in_app"
@@ -89,7 +87,6 @@ xcodebuild -quiet -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuratio
   -destination 'generic/platform=macOS' -derivedDataPath build/release/dd \
   -archivePath "$archive" "${sign_settings[@]}" archive
 scripts/verify-signature.sh "$app"
-# Every file in App/ ships, git-ignored ones too, so the app may hold only these.
 expected_files='Contents/Info.plist
 Contents/MacOS/DrowsyDock
 Contents/PkgInfo

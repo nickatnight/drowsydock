@@ -1,9 +1,6 @@
 import os
 
 /// Writes each log line to the unified log, with every message public.
-///
-/// Every line the app and this library log goes through a `MirroredLogger`, so tests can read
-/// them all through one seam. It is named after the QA log file it used to mirror lines to.
 @MainActor
 public struct MirroredLogger {
   /// A line's severity. Each level is the `Logger` method of the same name.

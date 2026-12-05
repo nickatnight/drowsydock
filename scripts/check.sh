@@ -231,8 +231,7 @@ write_coverage_report() {
   gated_files | tr '\0' '\n' >"$work/gated-list"
   bin_path="$(swift build --show-bin-path)"
   # The native build system links every test target into one DrowsyDockPackageTests bundle;
-  # Swift Build (the default from Swift 6.4) builds a bundle per test target. Take every one whose
-  # target still exists.
+  # Swift Build (the default from Swift 6.4) builds a bundle per test target.
   for bundle in "$bin_path"/*.xctest; do
     target="$(basename "$bundle" .xctest)"
     if [[ ! -d $bundle || ($target != *PackageTests && ! -d Tests/$target) ]]; then continue; fi
@@ -320,7 +319,6 @@ if [[ -n $signing_files ]]; then
   echo "$signing_files" >&2
   exit 1
 fi
-# GitHub's secret scanning doesn't block a push that holds a PEM private key, so check for one here.
 private_key_header='-{5}BEGIN[ A-Z0-9_-]*PRIVATE KEY( BLOCK)?-{5}'
 if found_or_abort git grep --untracked -I -liE -e "$private_key_header"; then
   echo "Secrets: a PEM private key is in the tree (files above)" >&2
@@ -328,9 +326,6 @@ if found_or_abort git grep --untracked -I -liE -e "$private_key_header"; then
 fi
 
 step "Xcode project (only the object types in known_isas and the keys in known_keys; no .xcconfig or scheme action)"
-# A build script or rule, a tool override (such as LD, SWIFT_EXEC or per-file compiler flags) or a
-# scheme action would run inside the release dry run's xcodebuild, out of the shims' reach. The
-# Team ID stays out of the repo. plutil parses the objects, so quotes or escapes can't hide a key.
 project=DrowsyDock.xcodeproj/project.pbxproj
 objects="$(plutil -extract objects json -o - "$project")"
 known_isas='PBXBuildFile|PBXFileReference|PBXFileSystemSynchronizedRootGroup'
@@ -338,7 +333,6 @@ known_isas+='|PBXFrameworksBuildPhase|PBXGroup|PBXNativeTarget|PBXProject|PBXRes
 known_isas+='|PBXSourcesBuildPhase'
 known_isas+='|XCBuildConfiguration|XCConfigurationList|XCLocalSwiftPackageReference'
 known_isas+='|XCSwiftPackageProductDependency'
-# Every key the objects hold today: object IDs, the objects' attributes and the build settings.
 known_keys='[0-9A-F]{24}|attributes|buildActionMask|buildConfigurationList|buildConfigurations'
 known_keys+='|BuildIndependentTargetsInParallel|buildPhases|buildRules|buildSettings|children'
 known_keys+='|defaultConfigurationIsVisible|defaultConfigurationName|dependencies'

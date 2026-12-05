@@ -3,8 +3,6 @@ import XCTest
 
 @testable import DockOverlayKit
 
-// docs/manual-qa.md tells the owner which of these lines to look for in `log stream`, so a change
-// to one has to change the checklist too.
 @MainActor
 final class DockTrackerLogTests: XCTestCase {
   private var logged: [String] = []
@@ -17,7 +15,6 @@ final class DockTrackerLogTests: XCTestCase {
     )
   }
 
-  // Rows 6.1 and 7.4.
   func testEveryOverlayChangeLogsItsState() {
     let realUnifiedLog = MirroredLogger.unifiedLog
     MirroredLogger.unifiedLog = { [unowned self] _, _, message in logged.append(message) }
@@ -35,7 +32,6 @@ final class DockTrackerLogTests: XCTestCase {
     XCTAssertEqual(logged[2], "Overlay: hidden")
   }
 
-  // Rows 7.0 and 7.8.
   func testTheDockListLinesReadAsTheChecklistQuotesThem() {
     XCTAssertEqual(
       DockTracker.observingListMessage(["AXCreated", "AXUIElementDestroyed"]),
