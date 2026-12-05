@@ -2,7 +2,7 @@
 
 The project's quality bar. `scripts/check.sh` enforces most of it. Never weaken this file to make a change pass.
 
-Last reviewed: 2026-11-16. Earlier measurements and the reasons behind each change are in git history.
+Last reviewed: 2026-12-04. Earlier measurements and the reasons behind each change are in git history.
 
 ## Floor (always enforced)
 
@@ -43,7 +43,7 @@ Last reviewed: 2026-11-16. Earlier measurements and the reasons behind each chan
 |---|---|---|
 | Coverage, `DrowsyDockCore` | Lines 399/399, regions 200/200, functions 66/66, measured at the merge of job 005a (476 tests) with the `check.sh task` profile; the `MirroredLogger` and Mascot CPU rows are still at `cea7bcd`. The `StatusLine` region that couldn't be reached went with the tracker's `.noBattery` phase. | must not fall |
 | Coverage, `MirroredLogger` | Lines 26/27, functions 8/9 | must not fall |
-| Release binary size | 971,072 bytes, universal (arm64 479,552, x86_64 474,608): the binary `xcodebuild archive` writes, which strips the symbol table, measured in job 014. Before that the release shipped the unstripped SwiftPM binary, 1,931,760 bytes at the merge of job 005b (up from 1,482,336 at `cea7bcd` for SwiftUI's Settings window). The unstripped `xcodebuild build` binary under `build/dd/` measures 1,889,232 bytes. | ≤ 20% growth without a stated reason |
+| Release binary size | 934,480 bytes, universal (arm64 459,344, x86_64 454,272): the binary `xcodebuild archive` writes, which strips the symbol table, measured in job 014. Before that the release shipped the unstripped SwiftPM binary, 1,931,760 bytes at the merge of job 005b (up from 1,482,336 at `cea7bcd` for SwiftUI's Settings window). The unstripped `xcodebuild build` binary under `build/dd/` measures 1,825,872 bytes. | ≤ 20% growth without a stated reason |
 | Mascot CPU, test harness | `asleep` loop at 12 fps: 2.51–2.55% (on battery). `awake`: about 0.2%. Leaves out the menu-bar app and the Dock window; the Idle CPU row is the real check. | must not grow |
 
 ## Not applicable

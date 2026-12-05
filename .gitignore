@@ -3,6 +3,7 @@
 build/
 dist/
 xcuserdata/
+*.xcodeproj/project.xcworkspace/
 .DS_Store
 *.p12
 *.pfx

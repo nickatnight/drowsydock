@@ -161,6 +161,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = app.drowsydock.DrowsyDock;
 				PRODUCT_MODULE_NAME = DrowsyDockMain;
 				PRODUCT_NAME = DrowsyDock;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
 			};
 			name = Debug;
 		};
@@ -176,6 +177,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = app.drowsydock.DrowsyDock;
 				PRODUCT_MODULE_NAME = DrowsyDockMain;
 				PRODUCT_NAME = DrowsyDock;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
 			};
 			name = Release;
 		};

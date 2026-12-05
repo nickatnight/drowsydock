@@ -78,7 +78,7 @@ archive=build/release/DrowsyDock.xcarchive
 app="$archive/Products/Applications/DrowsyDock.app"
 rm -rf "$archive"
 xcodebuild -quiet -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release \
-  -derivedDataPath build/release/dd -archivePath "$archive" "${sign_settings[@]}" archive
+  -destination 'generic/platform=macOS' -derivedDataPath build/release/dd -archivePath "$archive" "${sign_settings[@]}" archive
 scripts/verify-signature.sh "$app"
 
 step "Notarize and staple"

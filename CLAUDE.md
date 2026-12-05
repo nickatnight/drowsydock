@@ -70,7 +70,7 @@ Cover:   swift test --enable-code-coverage
 Record:  RECORD_SNAPSHOTS=1 swift test     # rewrites snapshot references, then fails on purpose
 Format:  swift format lint --strict --recursive App Sources Tests
 Fix fmt: swift format --in-place --recursive App Sources Tests
-App:     xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release -derivedDataPath build/dd CODE_SIGN_IDENTITY=- build
+App:     xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release -destination 'generic/platform=macOS' -derivedDataPath build/dd CODE_SIGN_IDENTITY=- build
          # → build/dd/Build/Products/Release/DrowsyDock.app, universal, ad-hoc signed
 Run:     open build/dd/Build/Products/Release/DrowsyDock.app
 Quit:    pkill -x DrowsyDock

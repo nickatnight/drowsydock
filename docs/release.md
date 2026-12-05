@@ -127,11 +127,11 @@ The log is JSON. Read its `issues` list: each issue has a `severity`, the `path`
 | Message | Cause |
 |---|---|
 | The signature does not include a secure timestamp. | The build was signed without `--timestamp`. Check that `release.sh` still passes `OTHER_CODE_SIGN_FLAGS=--timestamp` to `xcodebuild`. |
-| The executable does not have the hardened runtime enabled. `ENABLE_HARDENED_RUNTIME = YES` is missing from the app target's build settings in `DrowsyDock.xcodeproj`. |
+| The executable does not have the hardened runtime enabled. | `ENABLE_HARDENED_RUNTIME = YES` is missing from the app target's build settings in `DrowsyDock.xcodeproj`. |
 | The binary is not signed with a valid Developer ID certificate. | The certificate expired, was revoked, or isn't a Developer ID Application certificate. |
 
 To see earlier submissions and their IDs: `xcrun notarytool history --keychain-profile drowsydock-notary`. If the script stopped because Apple hadn't finished after 2 hours, check that submission with `xcrun notarytool info SUBMISSION_ID --keychain-profile drowsydock-notary`, and run the script again once it shows `Accepted` or a rejection. A new run submits again.
 
 Fix the cause, commit, and move the tag to the new commit before you run the script again: `git tag -d v0.2.0`, then `git tag -a v0.2.0 -m "DrowsyDock 0.2.0"`. This is safe as long as you haven't pushed the tag.
 
-No agent or CI run can call Apple, so they run only the dry run, which skips every step that needs Apple's servers, the keychain or a Developer ID. Your first real run is the first time the script meets the real `notarytool` and `stapler`. If either behaves differently from this page, note it in row 18.1 and report it, so the script can be fixed.
+No agent or CI run can call Apple, so they run only the dry run, which skips every step that needs Apple's servers, the keychain or a Developer ID. Your first real run is the first time the script meets the real `notarytool` and `stapler`. If either behaves differently from this page, note it in row 18.1 and report it, so the script can be fixed. Before your first tagged release, you can check the Developer ID signing alone: run the script's `xcodebuild archive` line with `CODE_SIGN_IDENTITY="$DEVELOPER_ID" OTHER_CODE_SIGN_FLAGS=--timestamp`, then `codesign -dv --verbose=4` on the archived app, and look for `Authority=Developer ID Application`, your `TeamIdentifier` and a `Timestamp`. If `xcodebuild` asks for a team, pass `DEVELOPMENT_TEAM` on the command line; never write it into the project.

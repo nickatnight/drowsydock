@@ -14,7 +14,7 @@ Every Swift file that the coverage gate exempts must be named here in backticks;
 Build the branch to merge from a clean tree, open it, and work through the checklist:
 
 ```
-xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release -derivedDataPath build/dd build
+xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release -destination 'generic/platform=macOS' -derivedDataPath build/dd build
 open build/dd/Build/Products/Release/DrowsyDock.app
 ```
 
@@ -125,7 +125,7 @@ The CPU rows use the command under "Before a merge", hands off for the whole min
 
 ### Real charger and Low Power Mode
 
-The app's side of these (the lines, the 3 s waking clock, a re-plug, a full battery) is in `AppCoordinatorTests`; these rows check that macOS's own notifications arrive. Watch the log as described below.
+The app's side of these (the lines, the 3 s waking clock, a re-plug, a full battery) is in `AppCoordinatorTests`; these rows check that macOS's own notifications arrive. Watch the log as described above.
 
 | # | Check | Expected |
 |---|---|---|

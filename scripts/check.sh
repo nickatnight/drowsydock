@@ -254,6 +254,13 @@ write_coverage_report() {
     echo "Coverage: $coverage_report holds no gated file, so CI would upload an empty report." >&2
     return 2
   fi
+  # Codecov skips a file that isn't in the upload, so its changed lines would pass unmeasured.
+  sed -n 's/^SF://p' "$coverage_report" >"$work/reported-list"
+  if found_or_abort grep -vxF -f "$work/reported-list" "$work/gated-list" >"$work/unreported"; then
+    echo "Coverage: no record for these gated files. Link their target into a test target:" >&2
+    cat "$work/unreported" >&2
+    return 1
+  fi
 }
 
 refuse_release_only_tools() {
@@ -318,7 +325,7 @@ write_coverage_report
 step "Bundle"
 dev_app=build/dd/Build/Products/Release/DrowsyDock.app
 xcodebuild -quiet -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release \
-  -derivedDataPath build/dd CODE_SIGN_IDENTITY="${SIGN_IDENTITY:--}" build
+  -destination 'generic/platform=macOS' -derivedDataPath build/dd CODE_SIGN_IDENTITY="${SIGN_IDENTITY:--}" build
 scripts/verify-signature.sh "$dev_app"
 # An in-place ad-hoc rebuild keeps the CDHash, so the dry run is checked against the binary's inode
 # and modification time instead.
