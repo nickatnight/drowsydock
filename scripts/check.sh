@@ -4,8 +4,8 @@
 #   scripts/check.sh fast   compile, format, the release script's syntax, no command called by
 #                           full path, floor rules, the QA row mapping, no signing files or
 #                           private keys, no tracked .xcconfig, no scheme action or scheme DTD,
-#                           and no object type or key in the Xcode project outside
-#                           dry_run_safe_isas and dry_run_safe_keys (every edit)
+#                           and no object type, key or path value in the Xcode project outside
+#                           dry_run_safe_isas, dry_run_safe_keys and dry_run_safe_paths (every edit)
 #   scripts/check.sh task   fast + tests with coverage, the app built by xcodebuild, and the
 #                           release dry run with the app in its zip checked (before every commit)
 #
@@ -326,7 +326,7 @@ if found_or_abort git grep --untracked -I -liE -e "$private_key_header"; then
   exit 1
 fi
 
-step "Xcode project (only the types and keys in dry_run_safe_isas and dry_run_safe_keys; no .xcconfig, scheme action or scheme DTD)"
+step "Xcode project (only the types, keys and paths in the dry_run_safe_ lists; no .xcconfig, scheme action or scheme DTD)"
 project=DrowsyDock.xcodeproj/project.pbxproj
 objects="$(plutil -extract objects json -o - "$project")"
 dry_run_safe_isas='PBXBuildFile|PBXFileReference|PBXFileSystemSynchronizedRootGroup'
@@ -351,6 +351,11 @@ dry_run_safe_keys+='|ONLY_ACTIVE_ARCH|PRODUCT_BUNDLE_IDENTIFIER|PRODUCT_MODULE_N
 dry_run_safe_keys+='|SDKROOT|SWIFT_OPTIMIZATION_LEVEL|SWIFT_TREAT_WARNINGS_AS_ERRORS|SWIFT_VERSION'
 found_or_abort grep -oE '"isa":"[^"]*"' <<<"$objects" >"$work/isas" || true
 found_or_abort grep -oE '"[^"]+":' <<<"$objects" >"$work/keys" || true
+# A path value decides which folders the build reads, so each one is pinned too.
+found_or_abort grep -oE '"(path|relativePath|projectDirPath|projectRoot)":[^,}]*' <<<"$objects" \
+  >"$work/paths" || true
+dry_run_safe_paths='"path":"(App|DrowsyDock\.app)"|"relativePath":"\."'
+dry_run_safe_paths+='|"(projectDirPath|projectRoot)":""'
 if ! found_or_abort grep -qx '"isa":"PBXProject"' "$work/isas"; then
   echo "Xcode project: found no PBXProject in plutil's output, so these checks read nothing" >&2
   exit 1
@@ -361,12 +366,13 @@ expanded_schemes="$(xmllint --noent --nonet "${schemes[@]}")"
 xcconfigs="$(git ls-files '*.xcconfig')"
 if found_or_abort grep -vxE "\"isa\":\"($dry_run_safe_isas)\"" "$work/isas" ||
   found_or_abort grep -vxE "\"($dry_run_safe_keys)\":" "$work/keys" ||
+  found_or_abort grep -vxE "$dry_run_safe_paths" "$work/paths" ||
   found_or_abort grep -HnE '<!(DOCTYPE|ENTITY)' "${schemes[@]}" ||
   found_or_abort grep -nE 'ExecutionAction|PreActions|PostActions' <<<"$expanded_schemes" ||
   [[ -n $xcconfigs ]]; then
   echo "Xcode project: remove what is listed above${xcconfigs:+ and $xcconfigs}. To allow a new" \
-    "object type or key on purpose, add it to dry_run_safe_isas or dry_run_safe_keys in" \
-    "scripts/check.sh." >&2
+    "object type, key or path on purpose, add it to dry_run_safe_isas, dry_run_safe_keys or" \
+    "dry_run_safe_paths in scripts/check.sh." >&2
   exit 1
 fi
 
