@@ -10,7 +10,7 @@ Last reviewed: 2026-12-04. Earlier measurements and the reasons behind each chan
 - **No stubs**: no `fatalError("TODO")`, `fatalError("not implemented")` or empty `catch {}`, and no `try!` outside tests.
 - **No skipped or deleted tests** without a reason in the commit message.
 - **No secrets** in source: certificates, `.p12` files, notarytool credentials or Apple IDs.
-- **No third-party dependencies** (`dependencies:` in `Package.swift` stays empty) unless the owner agrees first.
+- **No third-party dependencies** (`dependencies:` in `Packages/DrowsyDockKit/Package.swift` stays empty) unless the owner agrees first.
 
 ## Enforced
 
@@ -35,7 +35,7 @@ Last reviewed: 2026-12-04. Earlier measurements and the reasons behind each chan
 - **Gated**: the files in `gated_targets` in `scripts/check.sh` (today `DrowsyDockCore` and `DockOverlayKit`) that import no AppKit, SpriteKit, IOKit, AX, SwiftUI or ServiceManagement.
 - **Exempt**: thin adapters over those frameworks. Each needs an entry in `docs/manual-qa.md` instead.
 - When you add a pure library target, add it to `gated_targets` in the same change.
-- **Codecov** is the gate. `scripts/check.sh task` writes the gated files' coverage to `.build/coverage/lcov.info`, CI uploads it, and `codecov.yml`'s patch status requires 80% of a change's lines in those files to be covered. The project status only reports.
+- **Codecov** is the gate. `scripts/check.sh task` writes the gated files' coverage to `Packages/DrowsyDockKit/.build/coverage/lcov.info`, CI uploads it, and `codecov.yml`'s patch status requires 80% of a change's lines in those files to be covered. The project status only reports.
 
 ## Measured, not yet enforced
 
