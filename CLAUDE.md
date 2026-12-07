@@ -8,13 +8,14 @@ Read [CONSTRAINTS.md](CONSTRAINTS.md) before writing code. Never weaken it to ma
 
 | Path | Contents |
 |---|---|
-| `Sources/DrowsyDockCore/` | Pure logic and value types, all unit-tested. No AppKit, SpriteKit, IOKit or AX imports. |
-| `Sources/DockOverlayKit/` | Dock geometry (AX), the overlay window, the Accessibility permission, and `MirroredLogger`. Other Dock apps will reuse it, so it knows nothing about batteries or the cat. |
-| `Sources/DrowsyDock/` | The app's code, built as a library that `App/` starts. It holds the SwiftUI menu bar and settings, the IOKit adapter, the SpriteKit scene and the wiring. |
-| `App/`, `DrowsyDock.xcodeproj` | The Xcode app target (ADR 0034): the `@main` that starts `DrowsyDockApp`, and `Assets.xcassets` with the app icon. `App/` is a synchronized folder, so Xcode picks up a file added there without any change to `project.pbxproj`. Every file in `App/` ships in the app, git-ignored ones too. Xcode compiles a Swift file into the binary and copies any other file into the app. `release.sh` stops if `App/` or `Sources/` holds a git-ignored file other than `.DS_Store`, and refuses an app that holds any file beyond the six files it expects. |
-| `Sources/DockOverlayKitTestSupport/` | `FadeRecorder`, which both overlay test targets share (ADR 0019). No product depends on it. |
+| `Packages/DrowsyDockKit/` | The Swift package `DrowsyDockKit` (ADR 0038): `Package.swift`, `Sources/` and `Tests/`. Its library product is `DrowsyDock`, not `DrowsyDockKit`, and each module is named after its folder in `Sources/`. |
+| `Packages/DrowsyDockKit/Sources/DrowsyDockCore/` | Pure logic and value types, all unit-tested. No AppKit, SpriteKit, IOKit or AX imports. |
+| `Packages/DrowsyDockKit/Sources/DockOverlayKit/` | Dock geometry (AX), the overlay window, the Accessibility permission, and `MirroredLogger`. Other Dock apps will reuse it, so it knows nothing about batteries or the cat. |
+| `Packages/DrowsyDockKit/Sources/DrowsyDock/` | The app's code, built as a library that `App/` starts. It holds the SwiftUI menu bar and settings, the IOKit adapter, the SpriteKit scene and the wiring. |
+| `App/`, `DrowsyDock.xcodeproj` | The Xcode app target (ADR 0034): the `@main` that starts `DrowsyDockApp`, and `Assets.xcassets` with the app icon. `App/` is a synchronized folder, so Xcode picks up a file added there without any change to `project.pbxproj`. Every file in `App/` ships in the app, git-ignored ones too. Xcode compiles a Swift file into the binary and copies any other file into the app. `release.sh` stops if `App/` or `Packages/DrowsyDockKit/Sources/` holds a git-ignored file other than `.DS_Store`, and refuses an app that holds any file beyond the six files it expects. |
+| `Packages/DrowsyDockKit/Sources/DockOverlayKitTestSupport/` | `FadeRecorder`, which both overlay test targets share (ADR 0019). No product depends on it. |
 | `Resources/` | `Info.plist` and `AppIcon.svg`, the icon source. |
-| `Tests/` | One XCTest target per library, plus `DrowsyDockTests` for the app (snapshot references in `Snapshots/`). |
+| `Packages/DrowsyDockKit/Tests/` | One XCTest target per library, plus `DrowsyDockTests` for the app (snapshot references in `Snapshots/`). |
 | `scripts/` | `check.sh` and `release.sh`, plus `verify-signature.sh`, the signature checks both of them run. None of these go into the app bundle. |
 | `docs/manual-qa.md` | Every QA row: the manual checklist, and the tests that cover each automated row. |
 | `docs/release.md` | The owner's release guide: the membership upgrade, the Developer ID certificate, the notary profile, the release steps. |
@@ -60,16 +61,17 @@ Read the relevant ADR before changing the area it covers. To change a decision, 
 | 0025, 0037 | Coverage to Codecov: gated files, `CODECOV_TOKEN`; its patch status is the gate (0037) |
 | 0026, 0028, 0034 | Release signing and notarization: `release.sh`, its guarded dry run in `check.sh`, `build/release/`; `xcodebuild archive` since 0034 |
 | 0033 | Settings: `UserDefaults` checked on load, quiet hours and their checks, what turning the cat off hides |
+| 0038 | The Swift package in `Packages/DrowsyDockKit/`. Supersedes the root `Sources/` and `Tests/` from 0027, and the root package reference from 0034 |
 
 ## Commands
 
 ```
-Build:   swift build -Xswiftc -warnings-as-errors
-Test:    swift test
-Cover:   swift test --enable-code-coverage
-Record:  RECORD_SNAPSHOTS=1 swift test     # rewrites snapshot references, then fails on purpose
-Format:  swift format lint --strict --recursive App Sources Tests
-Fix fmt: swift format --in-place --recursive App Sources Tests
+Build:   swift build --package-path Packages/DrowsyDockKit -Xswiftc -warnings-as-errors
+Test:    swift test --package-path Packages/DrowsyDockKit
+Cover:   swift test --package-path Packages/DrowsyDockKit --enable-code-coverage
+Record:  RECORD_SNAPSHOTS=1 swift test --package-path Packages/DrowsyDockKit     # rewrites snapshot references, then fails on purpose
+Format:  swift format lint --strict --recursive App Packages
+Fix fmt: swift format --in-place --recursive App Packages
 App:     xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release -destination 'generic/platform=macOS' -sdk macosx -derivedDataPath build/dd CODE_SIGN_IDENTITY=- build
          # → build/dd/Build/Products/Release/DrowsyDock.app, universal, ad-hoc signed
 Run:     open build/dd/Build/Products/Release/DrowsyDock.app
@@ -91,7 +93,7 @@ Ship:    DEVELOPER_ID=… NOTARY_PROFILE=… scripts/release.sh   # owner only, 
   - The `xcode-27` runner label is a preview. If GitHub retires it, the job sits in the queue forever instead of failing. Bump `XCODE_VERSION` when Xcode changes, and `runs-on` when the label or image changes.
   - GitHub's secret scanning with push protection, turned on in the repository's settings, blocks a push that holds a known secret and lists open alerts on the repository's Security tab. For secrets, CI checks only for committed signing files and private keys.
   - Actions are pinned to commit SHAs, with the tag in a comment.
-  - After `check.sh task` passes, CI uploads `.build/coverage/lcov.info`, the gated files' coverage that `check.sh task` writes, to Codecov (ADR 0025).
+  - After `check.sh task` passes, CI uploads the gated files' coverage to Codecov (ADR 0025). `check.sh task` writes it to `Packages/DrowsyDockKit/.build/coverage/lcov.info`.
     - Keep the upload the last step that runs on success. The action exports the token as `CC_TOKEN` to the steps after it, so keep every later `if: failure()` or `always()` step first-party and pinned.
     - Codecov's patch status (`target: 80%` in `codecov.yml`) is the coverage gate. The owner sets `codecov/patch` as a required check on `main` in the repository's settings. The project status stays informational.
     - Keep `fail_ci_if_error: true`. The upload has no `continue-on-error`, so a failed upload fails the run.
@@ -101,7 +103,7 @@ Ship:    DEVELOPER_ID=… NOTARY_PROFILE=… scripts/release.sh   # owner only, 
 ## Snapshots
 
 - The references were recorded on Apple silicon, and the tests skip on other Macs. `DROWSYDOCK_SKIP_SNAPSHOTS=1` also skips them; CI sets it, local runs don't.
-- When a snapshot doesn't match, the actual image and a diff are saved under `.build/snapshot-failures/`.
+- When a snapshot doesn't match, the test saves the actual image and a diff under `Packages/DrowsyDockKit/.build/snapshot-failures/`.
 - Re-record only for an intended visual change, and look at the diff first. New pose references make the README banner stale; update it by hand.
 
 ## Signing

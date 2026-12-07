@@ -88,13 +88,15 @@ DrowsyDock keeps its settings in `~/Library/Preferences/app.drowsydock.DrowsyDoc
 
 ## Development
 
+The app's code is a Swift package in `Packages/DrowsyDockKit/`. The Xcode project at the repository root links against it. Run every command below from the repository root.
+
 | Command | Runs |
 |---|---|
-| `swift build -Xswiftc -warnings-as-errors` | The build, with warnings as errors |
-| `swift test` | Every test |
-| `swift test --enable-code-coverage` | The tests, with coverage |
-| `RECORD_SNAPSHOTS=1 swift test` | Rewrites the snapshot references, then fails on purpose |
-| `swift format lint --strict --recursive App Sources Tests` | The format lint. `swift format --in-place --recursive App Sources Tests` fixes most findings. |
+| `swift build --package-path Packages/DrowsyDockKit -Xswiftc -warnings-as-errors` | The build, with warnings as errors |
+| `swift test --package-path Packages/DrowsyDockKit` | Every test |
+| `swift test --package-path Packages/DrowsyDockKit --enable-code-coverage` | The tests, with coverage |
+| `RECORD_SNAPSHOTS=1 swift test --package-path Packages/DrowsyDockKit` | Rewrites the snapshot references, then fails on purpose |
+| `swift format lint --strict --recursive App Packages` | The format lint. `swift format --in-place --recursive App Packages` fixes most findings. |
 | `xcodebuild -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release -destination 'generic/platform=macOS' -sdk macosx -derivedDataPath build/dd build` | `build/dd/Build/Products/Release/DrowsyDock.app`, universal, signed ad hoc with the hardened runtime |
 | `scripts/check.sh fast` | Compile, format lint, `release.sh`'s syntax, a check that neither `release.sh` nor `verify-signature.sh` calls a command by its full path, the floor rules from CONSTRAINTS.md, the QA row mapping, a check that no signing file or private key is committed, and a check that the Xcode project runs no scripts and names no team. Run it after every edit. |
 | `scripts/check.sh task` | `fast`, then the tests with coverage, the gated files' coverage report, the app built and signed by `xcodebuild`, and the release dry run. Run it before every commit. |
@@ -106,11 +108,11 @@ To follow the log, from an administrator account:
 log stream --level debug --predicate 'subsystem == "app.drowsydock.DrowsyDock"'
 ```
 
-The snapshot tests compare the cat against PNG references in `Tests/DrowsyDockTests/Snapshots/`. The references were recorded on Apple silicon, so the snapshot tests skip on Intel Macs, and `DROWSYDOCK_SKIP_SNAPSHOTS=1` skips them anywhere. A mismatch writes the actual image and a diff under `.build/snapshot-failures/`.
+The snapshot tests compare the cat against PNG references in `Packages/DrowsyDockKit/Tests/DrowsyDockTests/Snapshots/`. The references were recorded on Apple silicon, so the snapshot tests skip on Intel Macs, and `DROWSYDOCK_SKIP_SNAPSHOTS=1` skips them anywhere. A mismatch writes the actual image and a diff under `Packages/DrowsyDockKit/.build/snapshot-failures/`.
 
 The rows of `docs/manual-qa.md` that need the real app and the real Dock are a checklist you work through by hand before a merge.
 
-[CI](.github/workflows/ci.yml) runs `scripts/check.sh task` on every pull request to `main` and every push to `main`, on the `xcode-27` runner with Xcode 27.2. It skips the snapshot tests (`DROWSYDOCK_SKIP_SNAPSHOTS=1`). When a run fails, it uploads `.build/snapshot-failures/`. When it passes, it uploads the gated files' coverage to [Codecov](https://codecov.io/gh/nickatnight/drowsydock), whose patch status fails a pull request when less than 80% of its changed lines in those files are covered. A failed upload fails the run.
+[CI](.github/workflows/ci.yml) runs `scripts/check.sh task` on every pull request to `main` and every push to `main`, on the `xcode-27` runner with Xcode 27.2. It skips the snapshot tests (`DROWSYDOCK_SKIP_SNAPSHOTS=1`). When a run fails, it uploads `Packages/DrowsyDockKit/.build/snapshot-failures/`. When it passes, it uploads the gated files' coverage to [Codecov](https://codecov.io/gh/nickatnight/drowsydock), whose patch status fails a pull request when less than 80% of its changed lines in those files are covered. A failed upload fails the run.
 
 ## Docs
 

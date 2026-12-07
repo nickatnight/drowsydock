@@ -10,12 +10,10 @@
 # setup and the whole release sequence. Agents run only --dry-run.
 #
 # A release needs a clean tree and the tag v<CFBundleShortVersionString> at HEAD; a dry run warns
-# instead, and needs no variables, network or keychain. Both stop if App/ or Sources/ holds a
-# git-ignored file other than .DS_Store. Both archive under build/release/, so the app you build
-# day to day under build/dd/ keeps its own signature. If Apple rejects the upload,
-# `stapler staple` finds no ticket and the run stops. notarytool has already printed the
-# submission id, which `xcrun notarytool log` takes. scripts/check.sh task runs the dry run with
-# security, spctl, notarytool, stapler and altool refused.
+# instead, and needs no variables, network or keychain. Both stop if App/ or
+# Packages/DrowsyDockKit/Sources/ holds a git-ignored file other than .DS_Store. If Apple rejects
+# the upload, `stapler staple` finds no ticket and the run stops. notarytool has already printed
+# the submission id, which `xcrun notarytool log` takes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 step() { printf '\n==> %s\n' "$*"; }
@@ -66,8 +64,8 @@ fi
 if [[ -n $(git status --porcelain --untracked-files=all) ]]; then
   complain "the working tree has uncommitted changes. Commit or stash them first."
 fi
-ignored_in_app="$(git ls-files --others --ignored --exclude-standard -- App Sources \
-  ':!:**/.DS_Store')"
+ignored_in_app="$(git ls-files --others --ignored --exclude-standard -- \
+  App Packages/DrowsyDockKit/Sources ':!:**/.DS_Store')"
 if [[ -n $ignored_in_app ]]; then
   die "remove these git-ignored files, or they go into the app:"$'\n'"$ignored_in_app"
 fi

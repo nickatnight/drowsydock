@@ -2,7 +2,7 @@
 
 `docs/manual-qa.md` held 107 rows that the owner worked through by hand at every merge. Job 004 automated most of them and gave others to a live script. Job 014 deleted that script and made its rows checklist steps again. Two buckets remain:
 
-1. **Automated**: `swift test`, so `scripts/check.sh task`, runs them on every commit. No grant, no Dock and no screen are needed.
+1. **Automated**: `scripts/check.sh task` runs them on every commit, through `swift test --package-path Packages/DrowsyDockKit`. No grant, no Dock and no screen are needed.
 2. **Manual**: the checklist below, for what needs the real app on the real Dock, hardware, a macOS permission dialog or a human eye.
 
 Every row keeps its number. The table after the checklist maps each automated row to the tests that replaced it. It is the only place that ties a test to its QA row. Some rows are in both: the table names their tests, and the checklist checks them on the real Dock.
@@ -236,7 +236,7 @@ The rules behind the window are automated (12.4 to 12.8); these rows check the w
 |---|---|---|
 | 8.14 | Look at the cat on a Retina display and, if you have one, on a non-Retina display. | Outlines are smooth on both, with no blurry or jagged edges. |
 | 3.17 | With the grant and the cat showing, open the menu, go to Debug ▸ Simulate battery, move up and down through the levels, then pick 5%. Open it again and pick 80%. | The submenus open and the highlight follows the pointer as in other menu-bar menus. The menu closes with its usual fade, and the cat starts its transition (10.4, 10.11) as the menu disappears. A harness that drove this same SwiftUI menu measured AppKit's own work when the menu closes at 34 to 58 ms of main-thread time whether or not the app did anything. DrowsyDock's part was under 10 ms on the first pick and under 1.5 ms after that, and it runs after menu tracking has ended. If the menu stutters anyway, repeat the picks while `sample DrowsyDock 10 1 -file menu.txt` runs and attach `menu.txt`. |
-| E.1 | Choose each Simulate battery level and Charging once, and look at the cat on the Dock for a few seconds each. | Each pose and its ambient behaviour look like the snapshots under `Tests/DrowsyDockTests/Snapshots/`, and nothing looks broken: no clipped ears, no stray shapes, the veil over the Dock. Once, after Charging then 5%, watch the wave: each dark square sits on its icon's artwork with no taller box above or below it (11.1; the snapshot draws its own fixture icons, so only the real Dock shows the fit). |
+| E.1 | Choose each Simulate battery level and Charging once, and look at the cat on the Dock for a few seconds each. | Each pose and its ambient behaviour look like the snapshots under `Packages/DrowsyDockKit/Tests/DrowsyDockTests/Snapshots/`, and nothing looks broken: no clipped ears, no stray shapes, the veil over the Dock. Once, after Charging then 5%, watch the wave: each dark square sits on its icon's artwork with no taller box above or below it (11.1; the snapshot draws its own fixture icons, so only the real Dock shows the fit). |
 
 That is 80 rows. Not runnable yet:
 
@@ -246,7 +246,7 @@ That is 80 rows. Not runnable yet:
 
 ## Automated rows
 
-"Tests" are XCTest methods in `Tests/DrowsyDockTests`, `Tests/DockOverlayKitTests` and `Tests/DrowsyDockCoreTests`. Snapshot references live under `Tests/DrowsyDockTests/Snapshots/`; `RECORD_SNAPSHOTS=1 swift test` rewrites them (ADR 0016).
+"Tests" are XCTest methods in `Tests/DrowsyDockTests`, `Tests/DockOverlayKitTests` and `Tests/DrowsyDockCoreTests`, all under `Packages/DrowsyDockKit/`. Snapshot references live under `Packages/DrowsyDockKit/Tests/DrowsyDockTests/Snapshots/`; `RECORD_SNAPSHOTS=1 swift test --package-path Packages/DrowsyDockKit` rewrites them (ADR 0016).
 
 | # | Check | Tests |
 |---|---|---|
@@ -341,7 +341,7 @@ That is 80 rows. Not runnable yet:
 
 ### When every snapshot fails at once
 
-The references were drawn on the Mac `Tests/DrowsyDockTests/Snapshots/RECORDED_ON` names. Another Apple GPU, or a macOS update that changes SpriteKit's antialiasing, can fail all of them together; each failure message names both environments. Look at the diff images under `.build/snapshot-failures/` first. Re-record with `RECORD_SNAPSHOTS=1 swift test` only after a person has seen that just antialiased edges moved (ADR 0016).
+`Packages/DrowsyDockKit/Tests/DrowsyDockTests/Snapshots/RECORDED_ON` names the Mac that drew the references. Another Apple GPU, or a macOS update that changes SpriteKit's antialiasing, can fail all of them together; each failure message names both environments. Look at the diff images under `Packages/DrowsyDockKit/.build/snapshot-failures/` first. Re-record with `RECORD_SNAPSHOTS=1 swift test --package-path Packages/DrowsyDockKit` only after a person has looked at the diffs and seen that nothing but antialiased edges moved (ADR 0016).
 
 ## Coverage-exempt files
 
