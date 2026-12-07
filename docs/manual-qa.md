@@ -2,7 +2,7 @@
 
 `docs/manual-qa.md` held 107 rows that the owner worked through by hand at every merge. Job 004 automated most of them and gave others to a live script. Job 014 deleted that script and made its rows checklist steps again. Two buckets remain:
 
-1. **Automated**: `swift test --package-path Packages/DrowsyDockKit`, so `scripts/check.sh task`, runs them on every commit. No grant, no Dock and no screen are needed.
+1. **Automated**: `scripts/check.sh task` runs them on every commit, through `swift test --package-path Packages/DrowsyDockKit`. No grant, no Dock and no screen are needed.
 2. **Manual**: the checklist below, for what needs the real app on the real Dock, hardware, a macOS permission dialog or a human eye.
 
 Every row keeps its number. The table after the checklist maps each automated row to the tests that replaced it. It is the only place that ties a test to its QA row. Some rows are in both: the table names their tests, and the checklist checks them on the real Dock.
@@ -341,7 +341,7 @@ That is 80 rows. Not runnable yet:
 
 ### When every snapshot fails at once
 
-The references were drawn on the Mac `Packages/DrowsyDockKit/Tests/DrowsyDockTests/Snapshots/RECORDED_ON` names. Another Apple GPU, or a macOS update that changes SpriteKit's antialiasing, can fail all of them together; each failure message names both environments. Look at the diff images under `Packages/DrowsyDockKit/.build/snapshot-failures/` first. Re-record with `RECORD_SNAPSHOTS=1 swift test --package-path Packages/DrowsyDockKit` only after a person has seen that just antialiased edges moved (ADR 0016).
+`Packages/DrowsyDockKit/Tests/DrowsyDockTests/Snapshots/RECORDED_ON` names the Mac that drew the references. Another Apple GPU, or a macOS update that changes SpriteKit's antialiasing, can fail all of them together; each failure message names both environments. Look at the diff images under `Packages/DrowsyDockKit/.build/snapshot-failures/` first. Re-record with `RECORD_SNAPSHOTS=1 swift test --package-path Packages/DrowsyDockKit` only after a person has looked at the diffs and seen that nothing but antialiased edges moved (ADR 0016).
 
 ## Coverage-exempt files
 

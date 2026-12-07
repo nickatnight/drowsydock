@@ -8,7 +8,7 @@ Read [CONSTRAINTS.md](CONSTRAINTS.md) before writing code. Never weaken it to ma
 
 | Path | Contents |
 |---|---|
-| `Packages/DrowsyDockKit/` | The Swift package `DrowsyDockKit` (ADR 0038): `Package.swift`, `Sources/` and `Tests/`. Its library product is still named `DrowsyDock`, and its modules keep their names. |
+| `Packages/DrowsyDockKit/` | The Swift package `DrowsyDockKit` (ADR 0038): `Package.swift`, `Sources/` and `Tests/`. Its library product is `DrowsyDock`, not `DrowsyDockKit`, and each module is named after its folder in `Sources/`. |
 | `Packages/DrowsyDockKit/Sources/DrowsyDockCore/` | Pure logic and value types, all unit-tested. No AppKit, SpriteKit, IOKit or AX imports. |
 | `Packages/DrowsyDockKit/Sources/DockOverlayKit/` | Dock geometry (AX), the overlay window, the Accessibility permission, and `MirroredLogger`. Other Dock apps will reuse it, so it knows nothing about batteries or the cat. |
 | `Packages/DrowsyDockKit/Sources/DrowsyDock/` | The app's code, built as a library that `App/` starts. It holds the SwiftUI menu bar and settings, the IOKit adapter, the SpriteKit scene and the wiring. |
@@ -61,7 +61,7 @@ Read the relevant ADR before changing the area it covers. To change a decision, 
 | 0025, 0037 | Coverage to Codecov: gated files, `CODECOV_TOKEN`; its patch status is the gate (0037) |
 | 0026, 0028, 0034 | Release signing and notarization: `release.sh`, its guarded dry run in `check.sh`, `build/release/`; `xcodebuild archive` since 0034 |
 | 0033 | Settings: `UserDefaults` checked on load, quiet hours and their checks, what turning the cat off hides |
-| 0038 | The Swift package in `Packages/DrowsyDockKit/`; supersedes 0027's root `Sources/` and `Tests/` and 0034's package reference to the root |
+| 0038 | The Swift package in `Packages/DrowsyDockKit/`. Supersedes the root `Sources/` and `Tests/` from 0027, and the root package reference from 0034 |
 
 ## Commands
 
@@ -93,7 +93,7 @@ Ship:    DEVELOPER_ID=… NOTARY_PROFILE=… scripts/release.sh   # owner only, 
   - The `xcode-27` runner label is a preview. If GitHub retires it, the job sits in the queue forever instead of failing. Bump `XCODE_VERSION` when Xcode changes, and `runs-on` when the label or image changes.
   - GitHub's secret scanning with push protection, turned on in the repository's settings, blocks a push that holds a known secret and lists open alerts on the repository's Security tab. For secrets, CI checks only for committed signing files and private keys.
   - Actions are pinned to commit SHAs, with the tag in a comment.
-  - After `check.sh task` passes, CI uploads `Packages/DrowsyDockKit/.build/coverage/lcov.info`, the gated files' coverage that `check.sh task` writes, to Codecov (ADR 0025).
+  - After `check.sh task` passes, CI uploads the gated files' coverage to Codecov (ADR 0025). `check.sh task` writes it to `Packages/DrowsyDockKit/.build/coverage/lcov.info`.
     - Keep the upload the last step that runs on success. The action exports the token as `CC_TOKEN` to the steps after it, so keep every later `if: failure()` or `always()` step first-party and pinned.
     - Codecov's patch status (`target: 80%` in `codecov.yml`) is the coverage gate. The owner sets `codecov/patch` as a required check on `main` in the repository's settings. The project status stays informational.
     - Keep `fail_ci_if_error: true`. The upload has no `continue-on-error`, so a failed upload fails the run.
@@ -103,7 +103,7 @@ Ship:    DEVELOPER_ID=… NOTARY_PROFILE=… scripts/release.sh   # owner only, 
 ## Snapshots
 
 - The references were recorded on Apple silicon, and the tests skip on other Macs. `DROWSYDOCK_SKIP_SNAPSHOTS=1` also skips them; CI sets it, local runs don't.
-- When a snapshot doesn't match, the actual image and a diff are saved under `Packages/DrowsyDockKit/.build/snapshot-failures/`.
+- When a snapshot doesn't match, the test saves the actual image and a diff under `Packages/DrowsyDockKit/.build/snapshot-failures/`.
 - Re-record only for an intended visual change, and look at the diff first. New pose references make the README banner stale; update it by hand.
 
 ## Signing

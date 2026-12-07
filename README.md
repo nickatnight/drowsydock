@@ -88,7 +88,7 @@ DrowsyDock keeps its settings in `~/Library/Preferences/app.drowsydock.DrowsyDoc
 
 ## Development
 
-The app's code is a Swift package in `Packages/DrowsyDockKit/`, which the Xcode project in the root links. Run every command from the root.
+The app's code is a Swift package in `Packages/DrowsyDockKit/`. The Xcode project at the repository root links against it. Run every command below from the repository root.
 
 | Command | Runs |
 |---|---|
