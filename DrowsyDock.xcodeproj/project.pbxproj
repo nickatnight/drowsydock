@@ -92,7 +92,7 @@
 			mainGroup = D0C000000000000000000006;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				D0C00000000000000000000E /* XCLocalSwiftPackageReference "." */,
+				D0C00000000000000000000E /* XCLocalSwiftPackageReference "Packages/DrowsyDockKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = D0C000000000000000000007 /* Products */;
@@ -205,9 +205,9 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		D0C00000000000000000000E /* XCLocalSwiftPackageReference "." */ = {
+		D0C00000000000000000000E /* XCLocalSwiftPackageReference "Packages/DrowsyDockKit" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = .;
+			relativePath = Packages/DrowsyDockKit;
 		};
 /* End XCLocalSwiftPackageReference section */
 

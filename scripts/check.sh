@@ -17,8 +17,10 @@
 # at run time, or one in another folder, would still get past them. Nothing runs the real
 # release's Apple steps.
 #
-# task writes the gated files' coverage to .build/coverage/lcov.info, which CI uploads to Codecov.
-# Codecov's patch status, a required check on main, is the coverage gate; nothing here gates it.
+# The Swift package lives in Packages/DrowsyDockKit, and every swift call runs from the root with
+# --package-path. task writes the gated files' coverage to the package's .build/coverage/lcov.info,
+# which CI uploads to Codecov. Codecov's patch status, a required check on main, is the coverage
+# gate; nothing here gates it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -54,8 +56,9 @@ case "$mode" in
     ;;
 esac
 
-coverage_report=.build/coverage/lcov.info
-gated_targets=(Sources/DrowsyDockCore Sources/DockOverlayKit)
+package=Packages/DrowsyDockKit
+coverage_report=$package/.build/coverage/lcov.info
+gated_targets=("$package/Sources/DrowsyDockCore" "$package/Sources/DockOverlayKit")
 # An import may carry attributes (`@preconcurrency`, `@_exported`, `@_spi(Name)`), an access level
 # (`internal import`) and a kind (`import class AppKit.NSColor`). HIServices holds the AX API, and
 # Carbon and Quartz re-export AX and AppKit.
@@ -97,7 +100,7 @@ gated_files() {
   local file
   while IFS= read -r -d '' file; do
     if is_gated "$file"; then printf '%s\0' "$file"; fi
-  done < <(swift_files_under Sources)
+  done < <(swift_files_under "$package/Sources")
 }
 
 coverage_exempt_files_are_in_manual_qa() {
@@ -109,7 +112,7 @@ coverage_exempt_files_are_in_manual_qa() {
       echo "Manual QA: $file is exempt from coverage but docs/manual-qa.md never names \`$name\`" >&2
       failed=1
     fi
-  done < <(swift_files_under App Sources)
+  done < <(swift_files_under App "$package/Sources")
   return "$failed"
 }
 
@@ -126,11 +129,13 @@ qa_rows_name_real_tests() {
       if [[ ! $token =~ ^[A-Za-z0-9]+Tests(\.test[A-Za-z0-9]+)?$ ]]; then
         echo "Manual QA: row $row names $token, not a test class or Class.testMethod" >&2
         failed=1
-      elif ! compgen -G "Tests/*/$class.swift" >/dev/null; then
-        echo "Manual QA: row $row names test class $class, which has no file under Tests/" >&2
+      elif ! compgen -G "$package/Tests/*/$class.swift" >/dev/null; then
+        echo "Manual QA: row $row names test class $class, which has no file under" \
+          "$package/Tests/" >&2
         failed=1
       elif [[ $token == *.* ]] &&
-        ! found_or_abort grep -Eq "^[[:space:]]*func ${token#*.}\(" Tests/*/"$class.swift"; then
+        ! found_or_abort grep -Eq "^[[:space:]]*func ${token#*.}\(" \
+          "$package"/Tests/*/"$class.swift"; then
         echo "Manual QA: row $row names $token, which no test file defines" >&2
         failed=1
       fi
@@ -146,7 +151,9 @@ qa_rows_name_real_tests() {
 
 scan_swift_files() {
   local file files=()
-  while IFS= read -r -d '' file; do files+=("$file"); done < <(swift_files_under Sources Tests)
+  while IFS= read -r -d '' file; do
+    files+=("$file")
+  done < <(swift_files_under "$package/Sources" "$package/Tests")
   if ((${#files[@]} == 0)); then return 1; fi
   found_or_abort awk "$1" "${files[@]}"
 }
@@ -194,11 +201,12 @@ empty_catches='
 
 floor_rules() {
   local failed=0
-  if found_or_abort grep -rnF 'try!' Sources; then
+  if found_or_abort grep -rnF 'try!' "$package/Sources"; then
     echo "Floor: try! outside tests" >&2
     failed=1
   fi
-  if found_or_abort grep -rnE 'fatalError\("(TODO|not implemented)' Sources Tests; then
+  if found_or_abort grep -rnE 'fatalError\("(TODO|not implemented)' "$package/Sources" \
+    "$package/Tests"; then
     echo "Floor: unimplemented stub" >&2
     failed=1
   fi
@@ -210,16 +218,17 @@ floor_rules() {
     echo "Floor: suppression without an explaining comment" >&2
     failed=1
   fi
-  if found_or_abort grep -rnE "$unified_log_imports" Sources --exclude=MirroredLogger.swift ||
-    found_or_abort grep -rnF 'NSLog(' Sources; then
+  if found_or_abort grep -rnE "$unified_log_imports" "$package/Sources" \
+    --exclude=MirroredLogger.swift ||
+    found_or_abort grep -rnF 'NSLog(' "$package/Sources"; then
     echo "Logging: log through MirroredLogger, the only file that may import os" >&2
     failed=1
   fi
-  if found_or_abort grep -rnE "$coverage_exempt_imports" Sources/DrowsyDockCore; then
+  if found_or_abort grep -rnE "$coverage_exempt_imports" "$package/Sources/DrowsyDockCore"; then
     echo "Boundary: DrowsyDockCore must not import system UI or hardware frameworks" >&2
     failed=1
   fi
-  if ! found_or_abort grep -Eq '^  dependencies: \[\],?$' Package.swift; then
+  if ! found_or_abort grep -Eq '^  dependencies: \[\],?$' "$package/Package.swift"; then
     echo "Floor: Package.swift must declare empty package dependencies" >&2
     failed=1
   fi
@@ -231,13 +240,15 @@ floor_rules() {
 write_coverage_report() {
   local bin_path bundle target objects=()
   gated_files | tr '\0' '\n' >"$work/gated-list"
-  bin_path="$(swift build --show-bin-path)"
-  # The native build system links every test target into one DrowsyDockPackageTests bundle;
+  bin_path="$(swift build --package-path "$package" --show-bin-path)"
+  # The native build system links every test target into one DrowsyDockKitPackageTests bundle;
   # Swift Build (the default from Swift 6.4) builds a bundle per test target. A bundle whose test
   # target was deleted stays in the build folder.
   for bundle in "$bin_path"/*.xctest; do
     target="$(basename "$bundle" .xctest)"
-    if [[ ! -d $bundle || ($target != *PackageTests && ! -d Tests/$target) ]]; then continue; fi
+    if [[ ! -d $bundle || ($target != *PackageTests && ! -d $package/Tests/$target) ]]; then
+      continue
+    fi
     if ((${#objects[@]} > 0)); then objects+=(-object); fi
     objects+=("$bundle/Contents/MacOS/$target")
   done
@@ -295,10 +306,10 @@ EOF
 }
 
 step "Compile (Swift 6, warnings are errors)"
-swift build --build-tests -Xswiftc -warnings-as-errors
+swift build --package-path "$package" --build-tests -Xswiftc -warnings-as-errors
 
 step "Format"
-swift format lint --strict --recursive App Sources Tests
+swift format lint --strict --recursive App Packages
 
 step "Release script (syntax, no command by full path; task runs the dry run)"
 bash -n scripts/release.sh
@@ -366,7 +377,7 @@ found_or_abort grep -oE '"[^"]+":' <<<"$objects" >"$work/keys" || true
 # A path value decides which files the build reads, so this step pins each one too.
 path_keys='path|relativePath|projectDirPath|projectRoot|sourceTree|INFOPLIST_FILE'
 found_or_abort grep -oE "\"($path_keys)\":[^,}]*" <<<"$objects" >"$work/paths" || true
-dry_run_safe_paths='"path":"(App|DrowsyDock\.app)"|"relativePath":"\."'
+dry_run_safe_paths='"path":"(App|DrowsyDock\.app)"|"relativePath":"Packages\\/DrowsyDockKit"'
 dry_run_safe_paths+='|"(projectDirPath|projectRoot)":""|"sourceTree":"(<group>|BUILT_PRODUCTS_DIR)"'
 dry_run_safe_paths+='|"INFOPLIST_FILE":"Resources\\/Info\.plist"'
 if ! found_or_abort grep -qx '"isa":"PBXProject"' "$work/isas"; then
@@ -401,7 +412,7 @@ if [[ $mode == fast ]]; then
 fi
 
 step "Tests (with coverage)"
-swift test --enable-code-coverage
+swift test --package-path "$package" --enable-code-coverage
 
 step "Coverage report for Codecov"
 write_coverage_report

@@ -6,7 +6,7 @@ import XCTest
 final class LogSubsystemTests: XCTestCase {
   private static let infoPlist = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent()
-    .appending(path: "../../Resources/Info.plist")
+    .appending(path: "../../../../Resources/Info.plist")
 
   func testTheSubsystemIsTheBundleIdentifierInInfoPlist() throws {
     let data = try Data(contentsOf: Self.infoPlist)
