@@ -17,10 +17,9 @@
 # at run time, or one in another folder, would still get past them. Nothing runs the real
 # release's Apple steps.
 #
-# The Swift package lives in Packages/DrowsyDockKit, and every swift call runs from the root with
-# --package-path. task writes the gated files' coverage to the package's .build/coverage/lcov.info,
-# which CI uploads to Codecov. Codecov's patch status, a required check on main, is the coverage
-# gate; nothing here gates it.
+# task writes the gated files' coverage to the package's .build/coverage/lcov.info, which CI
+# uploads to Codecov. Codecov's patch status, a required check on main, is the coverage gate;
+# nothing here gates it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
