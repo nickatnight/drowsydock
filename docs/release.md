@@ -107,18 +107,16 @@ Before you announce the release, do manual QA row 18.1 in [manual-qa.md](manual-
 
 | Step | It stops when |
 |---|---|
-| Preflight | `DEVELOPER_ID` or `NOTARY_PROFILE` is unset; `DEVELOPER_ID` doesn't start with `Developer ID Application:` or isn't in `security find-identity -v -p codesigning`; `notarytool`, `stapler`, `ditto` or `spctl` is missing; the tree has uncommitted or untracked files; `v<version>` isn't at `HEAD`. It checks all of these before building. |
-| Build | `scripts/bundle.sh` fails. It builds into `build/release/DrowsyDock.app` (`BUNDLE_DIR=build/release`), so the `build/DrowsyDock.app` you run day to day keeps its own signature. It signs with `DEVELOPER_ID`, the hardened runtime, no entitlements, and Apple's secure timestamp (`SIGN_TIMESTAMP=1`). |
-| Verify | `codesign --verify --strict --deep` fails; the hardened runtime is missing; there are entitlements; the binary lacks `arm64` or `x86_64`; the first authority isn't `Developer ID Application`; `TeamIdentifier` isn't set; there is no `Timestamp=`. |
-| Notarize | `notarytool submit --wait --timeout 2h` answers anything but `Accepted`. The script then prints the notary log. If Apple hasn't finished after 2 hours, it stops and prints the `notarytool info` command for the submission instead. |
-| Staple and assess | `stapler staple` or `stapler validate` fails, or `spctl --assess --type execute -v` doesn't report `source=Notarized Developer ID`. |
-| Package | Nothing left to check. It writes `dist/DrowsyDock-<version>.zip` and `dist/DrowsyDock-<version>.zip.sha256`. |
+| Preflight | `DEVELOPER_ID` doesn't start with `Developer ID Application:` or isn't in `security find-identity -v -p codesigning`; `NOTARY_PROFILE` is unset; `CFBundleShortVersionString` isn't one to three dot-separated numbers, such as `1.2.0`; the tree has uncommitted or untracked files; `App/` or `Sources/` holds a git-ignored file other than `.DS_Store`, which would go into the app; `v<version>` isn't at `HEAD`. It checks all of these before building. |
+| Archive | `xcodebuild archive` fails. Or `scripts/verify-signature.sh` rejects the app because `codesign --verify --strict --deep` fails, the hardened runtime is missing, there are entitlements, or the binary lacks `arm64` or `x86_64`. Or the app holds a file beyond the six files the script expects. Or, before anything goes to Apple, `codesign -dv` shows no `Authority=Developer ID Application` or no `Timestamp`. It archives into `build/release/DrowsyDock.xcarchive`, so the app you build day to day under `build/dd/` keeps its own signature. It signs with `DEVELOPER_ID`, the hardened runtime, no entitlements, and Apple's secure timestamp (`OTHER_CODE_SIGN_FLAGS=--timestamp`). |
+| Notarize and staple | `notarytool submit --wait --timeout 2h` fails, or `stapler staple` fails because Apple rejected the upload or hadn't finished within 2 hours. In either case `notarytool` has already printed the submission's id and status. |
+| Package | Nothing left to check. It writes `dist/DrowsyDock-<version>.zip`, then `dist/DrowsyDock-<version>.zip.sha256`. |
 
 A run that gets past preflight first deletes `dist/DrowsyDock-<version>.zip` and its `.sha256`, so after a failed build, check, notarization or staple, `dist/` has no zip for that version. A run that fails preflight leaves `dist/` as it was. Running the script again starts over.
 
 ## 5. When Apple rejects a build
 
-If notarization ends with any status other than `Accepted`, usually `Invalid`, the script prints Apple's log and the command that reads it again:
+If notarization doesn't end with `Accepted`, `notarytool` prints the status, usually `Invalid`, and the submission id. `stapler staple` then fails and stops the script. Read Apple's log with:
 
 ```sh
 xcrun notarytool log SUBMISSION_ID --keychain-profile drowsydock-notary
@@ -128,12 +126,16 @@ The log is JSON. Read its `issues` list: each issue has a `severity`, the `path`
 
 | Message | Cause |
 |---|---|
-| The signature does not include a secure timestamp. | The build was signed without `--timestamp`. `release.sh` sets `SIGN_TIMESTAMP=1`, so check that `bundle.sh` still passes it. |
-| The executable does not have the hardened runtime enabled. | `--options runtime` is missing from `bundle.sh`'s `codesign` line. |
+| The signature does not include a secure timestamp. | The build was signed without `--timestamp`. Check that `release.sh` still passes `OTHER_CODE_SIGN_FLAGS=--timestamp` to `xcodebuild`. |
+| The executable does not have the hardened runtime enabled. | `ENABLE_HARDENED_RUNTIME = YES` is missing from the app target's build settings in `DrowsyDock.xcodeproj`. |
 | The binary is not signed with a valid Developer ID certificate. | The certificate expired, was revoked, or isn't a Developer ID Application certificate. |
 
 To see earlier submissions and their IDs: `xcrun notarytool history --keychain-profile drowsydock-notary`. If the script stopped because Apple hadn't finished after 2 hours, check that submission with `xcrun notarytool info SUBMISSION_ID --keychain-profile drowsydock-notary`, and run the script again once it shows `Accepted` or a rejection. A new run submits again.
 
 Fix the cause, commit, and move the tag to the new commit before you run the script again: `git tag -d v0.2.0`, then `git tag -a v0.2.0 -m "DrowsyDock 0.2.0"`. This is safe as long as you haven't pushed the tag.
 
-No agent or CI run can call Apple, so they run only the dry run, which skips every step that needs Apple's servers, the keychain or a Developer ID. The script parses `notarytool`'s and `spctl`'s output as Apple documents it. Your first real run is the first time it meets the real `notarytool`, `stapler` and `spctl`. If the script misreads their output, for example if it reports `notarytool submit exited 0 without a status` after an accepted submission, note the output in row 18.1 and report it, so the script can be fixed.
+No agent or CI run can call Apple, so they run only the dry run, which skips every step that needs Apple's servers, the keychain or a Developer ID. Your first real run is the first time the script calls the real `notarytool` and `stapler`. If either behaves differently from this page, note it in row 18.1 and report it, so the script can be fixed.
+
+Before your first tagged release, you can test the Developer ID signature without notarizing. Run the script's `xcodebuild archive` line with `CODE_SIGN_IDENTITY="$DEVELOPER_ID" OTHER_CODE_SIGN_FLAGS=--timestamp`. Then run `codesign -dv --verbose=4` on the archived app and look for `Authority=Developer ID Application`, your `TeamIdentifier` and a `Timestamp`.
+
+If `xcodebuild` asks for a team, pass `DEVELOPMENT_TEAM` on the command line, and never write it into the project. `release.sh` doesn't pass a team yet, so report that `xcodebuild` asked for one, and the script can gain an option to pass it.

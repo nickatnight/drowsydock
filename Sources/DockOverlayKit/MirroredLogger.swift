@@ -1,11 +1,6 @@
 import os
 
-/// Writes each log line to the unified log and to `mirror`, from one call, so the two can't
-/// differ.
-///
-/// Every line the app and this library log goes through a `MirroredLogger`. The app sets `mirror`
-/// at launch only when asked for a QA log (ADR 0020); otherwise a line goes to the unified log
-/// alone. Every message is public.
+/// Writes each log line to the unified log, with every message public.
 @MainActor
 public struct MirroredLogger {
   /// A line's severity. Each level is the `Logger` method of the same name.
@@ -15,14 +10,7 @@ public struct MirroredLogger {
     case error
   }
 
-  /// A destination for a line besides the unified log.
-  public typealias Mirror =
-    @MainActor (_ level: Level, _ category: String, _ message: String) -> Void
-
   package typealias UnifiedLog = @MainActor (Logger, Level, String) -> Void
-
-  /// Receives every line after the unified log does. `nil`, the default, mirrors nothing.
-  public static var mirror: Mirror?
 
   // Only an administrator can read the unified log back, so tests replace this to see what
   // reaches it.
@@ -35,13 +23,10 @@ public struct MirroredLogger {
   }
 
   private let logger: Logger
-  private let category: String
 
-  /// Creates a logger whose lines carry `subsystem` and `category` in the unified log, and
-  /// `category` in the mirror.
+  /// Creates a logger whose lines carry `subsystem` and `category` in the unified log.
   public init(subsystem: String, category: String) {
     logger = Logger(subsystem: subsystem, category: category)
-    self.category = category
   }
 
   /// Logs `message` at debug level, which the unified log keeps only while it is streamed.
@@ -61,6 +46,5 @@ public struct MirroredLogger {
 
   private func write(_ message: String, at level: Level) {
     Self.unifiedLog(logger, level, message)
-    Self.mirror?(level, category, message)
   }
 }

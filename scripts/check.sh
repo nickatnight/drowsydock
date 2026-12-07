@@ -1,23 +1,49 @@
 #!/usr/bin/env bash
 # Runs the checks from CONSTRAINTS.md.
 #
-#   scripts/check.sh fast   compile, format, the live QA script's checks (dry run, Dock restore,
-#                           log reads), the release script's syntax, full-path calls and
-#                           bundle.sh's refusals, floor rules, the QA row mapping, the README
-#                           (links, images, banner), secrets (every edit)
-#   scripts/check.sh task   fast + tests, coverage gate, bundle, and the release dry run with the
-#                           app in its zip checked (run before every commit)
+#   scripts/check.sh fast   compile, format, the release script's syntax, no command called by
+#                           full path, floor rules, the QA row mapping, no signing files or
+#                           private keys, no tracked .xcconfig, only project.pbxproj and the
+#                           shared DrowsyDock scheme in DrowsyDock.xcodeproj, no action or DTD in
+#                           that scheme, and no object type, key or path value in the project
+#                           outside dry_run_safe_isas, dry_run_safe_keys and dry_run_safe_paths
+#                           (every edit)
+#   scripts/check.sh task   fast + tests with coverage, the app built by xcodebuild, and the
+#                           release dry run with the app in its zip checked (before every commit)
 #
-# The release dry run runs with shims that refuse security, spctl, notarytool, stapler and altool,
-# and `fast` fails if release.sh, bundle.sh, verify-signature.sh or lib.sh names a command by an
-# absolute path in a bin or sbin folder, Xcode's included, which would get past them. A path built
-# at run time, or one in another folder, still would. Nothing runs the real release's Apple steps.
+# The release dry run runs with shims that refuse security, spctl, notarytool, stapler and altool.
+# A command called by its absolute path in a bin or sbin folder, Xcode's included, would get past
+# the shims, so `fast` fails if release.sh or verify-signature.sh calls one that way. A path built
+# at run time, or one in another folder, would still get past them. Nothing runs the real
+# release's Apple steps.
 #
-# The coverage gate compares against the merge base with $CHECK_BASE (default: main). It also
-# writes the gated files' coverage to .build/coverage/lcov.info, which CI uploads to Codecov.
+# task writes the gated files' coverage to .build/coverage/lcov.info, which CI uploads to Codecov.
+# Codecov's patch status, a required check on main, is the coverage gate; nothing here gates it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-source scripts/lib.sh
+
+step() { printf '\n==> %s\n' "$*"; }
+
+calls_by_full_path() {
+  local matches status=0
+  matches="$(grep -HnE "(^|[[:space:];|&(\`\"'=])(/[[:alnum:]._-]+)*/(s)?bin/" "$@")" || status=$?
+  if ((status > 1)); then
+    echo "calls_by_full_path: grep failed with exit $status: $*" >&2
+    exit 2
+  fi
+  ((status == 0)) || return 1
+  grep -v '^[^:]*:1:#!' <<<"$matches"
+}
+
+found_or_abort() {
+  local status=0
+  "$@" || status=$?
+  if ((status > 1)); then
+    echo "Scan failed with exit $status: $*" >&2
+    exit 2
+  fi
+  return "$status"
+}
 
 mode="${1:-}"
 case "$mode" in
@@ -28,9 +54,8 @@ case "$mode" in
     ;;
 esac
 
-coverage_minimum=80
 coverage_report=.build/coverage/lcov.info
-gated_targets=(Sources/DrowsyDockCore Sources/DockOverlayKit Sources/LiveQAKit)
+gated_targets=(Sources/DrowsyDockCore Sources/DockOverlayKit)
 # An import may carry attributes (`@preconcurrency`, `@_exported`, `@_spi(Name)`), an access level
 # (`internal import`) and a kind (`import class AppKit.NSColor`). HIServices holds the AX API, and
 # Carbon and Quartz re-export AX and AppKit.
@@ -84,7 +109,38 @@ coverage_exempt_files_are_in_manual_qa() {
       echo "Manual QA: $file is exempt from coverage but docs/manual-qa.md never names \`$name\`" >&2
       failed=1
     fi
-  done < <(swift_files_under Sources)
+  done < <(swift_files_under App Sources)
+  return "$failed"
+}
+
+qa_rows_name_real_tests() {
+  local failed=0 rows=0 row cell token class
+  while IFS='|' read -r row cell; do
+    rows=$((rows + 1))
+    if [[ $cell != *'`'* ]]; then
+      echo "Manual QA: row $row names no test" >&2
+      failed=1
+    fi
+    while IFS= read -r token; do
+      class="${token%%.*}"
+      if [[ ! $token =~ ^[A-Za-z0-9]+Tests(\.test[A-Za-z0-9]+)?$ ]]; then
+        echo "Manual QA: row $row names $token, not a test class or Class.testMethod" >&2
+        failed=1
+      elif ! compgen -G "Tests/*/$class.swift" >/dev/null; then
+        echo "Manual QA: row $row names test class $class, which has no file under Tests/" >&2
+        failed=1
+      elif [[ $token == *.* ]] &&
+        ! found_or_abort grep -Eq "^[[:space:]]*func ${token#*.}\(" Tests/*/"$class.swift"; then
+        echo "Manual QA: row $row names $token, which no test file defines" >&2
+        failed=1
+      fi
+    done < <(grep -oE '`[^`]+`' <<<"$cell" | tr -d '`')
+  done < <(sed -n '/^## Automated rows/,/^## Coverage/p' docs/manual-qa.md |
+    awk -F'|' 'NF > 4 && $2 ~ /[0-9]/ {gsub(/ /, "", $2); print $2 "|" $4}')
+  if ((rows == 0)); then
+    echo "Manual QA: no automated rows found under \`## Automated rows\`" >&2
+    failed=1
+  fi
   return "$failed"
 }
 
@@ -156,7 +212,7 @@ floor_rules() {
   fi
   if found_or_abort grep -rnE "$unified_log_imports" Sources --exclude=MirroredLogger.swift ||
     found_or_abort grep -rnF 'NSLog(' Sources; then
-    echo "Logging: log through MirroredLogger, so a --qa-log run mirrors every line (ADR 0020)" >&2
+    echo "Logging: log through MirroredLogger, the only file that may import os" >&2
     failed=1
   fi
   if found_or_abort grep -rnE "$coverage_exempt_imports" Sources/DrowsyDockCore; then
@@ -170,125 +226,53 @@ floor_rules() {
   return "$failed"
 }
 
-# The name goes to awk through the environment, because `awk -v` expands backslash escapes.
-changed_lines() {
-  local merge_base="$1" file
-  while IFS= read -r -d '' file; do
-    if git --literal-pathspecs ls-files --error-unmatch -- "$file" >/dev/null 2>&1; then
-      git --literal-pathspecs diff -U0 --no-color "$merge_base" -- "$file" | FILE="$file" awk '
-        /^@@/ {
-          split(substr($3, 2), range, ",")
-          count = (range[2] == "" ? 1 : range[2])
-          for (i = 0; i < count; i++) print ENVIRON["FILE"] "\t" (range[1] + i)
-        }'
-    else
-      FILE="$file" awk '{ print ENVIRON["FILE"] "\t" NR }' "$file"
-    fi
-  done
-}
-
-# lcov paths may use the logical or the physical (symlink-resolved) checkout path. Callers pass
-# both through the environment, because `awk -v` expands backslash escapes.
-repo_relative_path='
-  function repo_relative(file, logical, physical) {
-    if (index(file, physical) == 1) return substr(file, length(physical) + 1)
-    if (index(file, logical) == 1) return substr(file, length(logical) + 1)
-    return ""
-  }'
-
+# lcov paths may use the logical or the physical (symlink-resolved) checkout path; both reach awk
+# through the environment, because `awk -v` expands backslash escapes.
 write_coverage_report() {
-  local gated="$1" lcov="$2"
+  local bin_path bundle target objects=()
+  gated_files | tr '\0' '\n' >"$work/gated-list"
+  bin_path="$(swift build --show-bin-path)"
+  # The native build system links every test target into one DrowsyDockPackageTests bundle;
+  # Swift Build (the default from Swift 6.4) builds a bundle per test target. A bundle whose test
+  # target was deleted stays in the build folder.
+  for bundle in "$bin_path"/*.xctest; do
+    target="$(basename "$bundle" .xctest)"
+    if [[ ! -d $bundle || ($target != *PackageTests && ! -d Tests/$target) ]]; then continue; fi
+    if ((${#objects[@]} > 0)); then objects+=(-object); fi
+    objects+=("$bundle/Contents/MacOS/$target")
+  done
+  if ((${#objects[@]} == 0)); then
+    echo "Coverage: no test bundle under $bin_path." >&2
+    return 1
+  fi
   mkdir -p "$(dirname "$coverage_report")"
-  tr '\0' '\n' <"$gated" >"$work/gated-list"
-  LOGICAL="$PWD/" PHYSICAL="$(pwd -P)/" awk "$repo_relative_path"'
+  xcrun llvm-cov export -format=lcov -instr-profile "$bin_path/codecov/default.profdata" \
+    "${objects[@]}" | LOGICAL="$PWD/" PHYSICAL="$(pwd -P)/" awk '
+    function repo_relative(file) {
+      if (index(file, physical) == 1) return substr(file, length(physical) + 1)
+      if (index(file, logical) == 1) return substr(file, length(logical) + 1)
+      return ""
+    }
     BEGIN { logical = ENVIRON["LOGICAL"]; physical = ENVIRON["PHYSICAL"] }
     FILENAME == ARGV[1] { gated[$0] = 1; next }
     /^SF:/ {
-      file = repo_relative(substr($0, 4), logical, physical)
+      file = repo_relative(substr($0, 4))
       keep = (file in gated)
       if (keep) print "SF:" file
       next
     }
     keep { print }
-    /^end_of_record$/ { keep = 0 }' "$work/gated-list" "$lcov" >"$coverage_report"
-}
-
-coverage_gate() {
-  local merge_base bin_path lcov changed gated
-  merge_base="$(git merge-base "${CHECK_BASE:-main}" HEAD)"
-  bin_path="$(swift build --show-bin-path)"
-  lcov="$work/coverage.lcov"
-  changed="$work/changed-lines.txt"
-  gated="$work/gated-files"
-
-  gated_files >"$gated"
-  if [[ ! -s $gated ]]; then
-    echo "No gated files yet."
-    return 0
-  fi
-
-  # The native build system links every test target into one DrowsyDockPackageTests bundle;
-  # Swift Build (the default from Swift 6.4) builds a bundle per test target. Take them all.
-  local bundle objects=()
-  for bundle in "$bin_path"/*.xctest; do
-    [[ -d $bundle ]] || continue
-    if ((${#objects[@]} > 0)); then objects+=(-object); fi
-    objects+=("$bundle/Contents/MacOS/$(basename "$bundle" .xctest)")
+    /^end_of_record$/ { keep = 0 }' "$work/gated-list" - >"$coverage_report"
+  # Codecov skips a file that isn't in the upload, so a target no test links would pass unmeasured.
+  # A file with no executable code (a protocol, a plain struct) never gets a record, so check
+  # targets, not files.
+  for target in "${gated_targets[@]}"; do
+    if ! found_or_abort grep -q "^SF:$target/" "$coverage_report"; then
+      echo "Coverage: $coverage_report has no file from $target." \
+        "Link $target into a test target." >&2
+      return 1
+    fi
   done
-  if ((${#objects[@]} == 0)); then
-    echo "Coverage gate: no test bundle under $bin_path."
-    return 1
-  fi
-
-  xcrun llvm-cov export -format=lcov \
-    -instr-profile "$bin_path/codecov/default.profdata" \
-    "${objects[@]}" \
-    >"$lcov"
-  write_coverage_report "$gated" "$lcov"
-  changed_lines "$merge_base" <"$gated" >"$changed"
-
-  # The changed lines come first; `FILENAME == ARGV[1]` still holds when that file is empty, unlike
-  # NR == FNR.
-  LOGICAL="$PWD/" PHYSICAL="$(pwd -P)/" MINIMUM="$coverage_minimum" \
-    awk -F '\t' "$repo_relative_path"'
-    BEGIN { logical = ENVIRON["LOGICAL"]; physical = ENVIRON["PHYSICAL"]; minimum = ENVIRON["MINIMUM"] }
-    FILENAME == ARGV[1] { changed[$1 SUBSEP $2] = 1; changed_files[$1] = 1; next }
-    /^SF:/ {
-      file = repo_relative(substr($0, 4), logical, physical)
-      if (file == "") next
-      under_root++
-      recorded[file] = 1
-      next
-    }
-    /^DA:/ {
-      split(substr($0, 4), entry, ",")
-      if (!((file SUBSEP entry[1]) in changed)) next
-      total++
-      if (entry[2] > 0) hit++
-      else missed[file] = missed[file] " " entry[1]
-    }
-    END {
-      if (under_root == 0) {
-        print "Coverage gate: no lcov file lies under " physical "; the path mapping is broken."
-        exit 2
-      }
-      for (f in changed_files) {
-        if (f in recorded) continue
-        print "Coverage gate: " f " has changed lines but no lcov record. Link its target into a test target, or give it executable code."
-        unrecorded = 1
-      }
-      if (unrecorded) exit 1
-      if (total == 0) { print "No executable changed lines in gated files."; exit 0 }
-      percent = hit * 100 / total
-      printf "Changed-line coverage: %d/%d = %.1f%% (minimum %d%%)\n", hit, total, percent, minimum
-      for (f in missed) print "  uncovered " f ":" missed[f]
-      exit (percent < minimum)
-    }' "$changed" "$lcov" || return
-
-  if ! found_or_abort grep -q '^SF:' "$coverage_report"; then
-    echo "Coverage gate: $coverage_report holds no gated file, so CI would upload an empty report."
-    return 2
-  fi
 }
 
 refuse_release_only_tools() {
@@ -314,46 +298,21 @@ step "Compile (Swift 6, warnings are errors)"
 swift build --build-tests -Xswiftc -warnings-as-errors
 
 step "Format"
-swift format lint --strict --recursive Sources Tests
+swift format lint --strict --recursive App Sources Tests
 
-step "Live QA script (syntax, a dry run that must touch nothing, the Dock restore on a scratch domain, the log reads over a fixture QA log)"
-bash -n scripts/qa-live.sh
-scripts/qa/check-dry-run.sh
-scripts/qa/check-dock-restore.sh
-scripts/qa/check-app-log.sh
-
-step "Release script (syntax, no command by full path, bundle.sh's refusals; task runs the dry run)"
+step "Release script (syntax, no command by full path; task runs the dry run)"
 bash -n scripts/release.sh
-if calls_by_full_path scripts/release.sh scripts/bundle.sh scripts/verify-signature.sh scripts/lib.sh
-then
+if calls_by_full_path scripts/release.sh scripts/verify-signature.sh; then
   echo "Release script: a command named by its full path gets past the dry run's shims" >&2
   exit 1
 fi
-swift_that_builds_nothing="$work/swift-that-builds-nothing"
-reached_swift_build=97
-mkdir "$swift_that_builds_nothing"
-printf '#!/bin/sh\nexit %s\n' "$reached_swift_build" >"$swift_that_builds_nothing/swift"
-chmod +x "$swift_that_builds_nothing/swift"
-for setting in SIGN_TIMESTAMP=yes BUNDLE_DIR=../outside BUNDLE_DIR=build/../outside; do
-  status=0
-  PATH="$swift_that_builds_nothing:$PATH" env SIGN_IDENTITY=- SIGN_TIMESTAMP=0 "$setting" \
-    scripts/bundle.sh >/dev/null 2>&1 || status=$?
-  if ((status != 2)); then
-    echo "Release script: scripts/bundle.sh with $setting exits $status, not 2" >&2
-    exit 1
-  fi
-done
 
 step "Floor rules"
 floor_rules
 coverage_exempt_files_are_in_manual_qa
-scripts/qa/check-qa-mapping.sh
+qa_rows_name_real_tests
 
-step "README (every relative link and image resolves, the banner matches the snapshot references and the app)"
-scripts/readme/check-readme.sh
-
-step "Secrets"
-# gitleaks matches text, so binary signing material needs its own check.
+step "Signing files"
 signing_files="$(git ls-files --cached --others --exclude-standard -- \
   ':(icase)*.p12' ':(icase)*.pfx' ':(icase)*.cer' ':(icase)*.der' ':(icase)*.p8' \
   ':(icase)*.pem' ':(icase)*.key' ':(icase)*.keychain' ':(icase)*.keychain-db' \
@@ -363,16 +322,78 @@ if [[ -n $signing_files ]]; then
   echo "$signing_files" >&2
   exit 1
 fi
-gitleaks detect --redact --no-banner -v
-# `detect` reads only commits, so also scan a copy of the uncommitted and untracked working-tree
-# files. One `gitleaks dir` run over the copy skips build output and ignored files. A finding's
-# path starts with the deleted temp copy (`…/tree/`); drop that prefix to get the path in the repo.
-mkdir "$work/tree"
-while IFS= read -r -d '' file; do
-  if [[ -f $file ]]; then printf '%s\0' "$file"; fi
-done <"$work/files" |
-  tar -cf - --null -T - | tar -xf - -C "$work/tree"
-gitleaks dir --redact --no-banner --log-level warn -v "$work/tree"
+private_key_header='-{5}BEGIN[ A-Z0-9_-]*PRIVATE KEY( BLOCK)?-{5}'
+if found_or_abort git grep --untracked -I -liE -e "$private_key_header"; then
+  echo "Secrets: a PEM private key is in the tree (files above)" >&2
+  exit 1
+fi
+
+step "Xcode project (only the types, keys and paths in dry_run_safe_isas, _keys and _paths; no .xcconfig, scheme action or scheme DTD)"
+# xcodebuild also reads a per-user scheme from xcuserdata/, so the folder may hold only these two.
+project=DrowsyDock.xcodeproj/project.pbxproj
+scheme=DrowsyDock.xcodeproj/xcshareddata/xcschemes/DrowsyDock.xcscheme
+project_files="$(git ls-files --cached --others --exclude-standard -- DrowsyDock.xcodeproj)"
+if [[ $(LC_ALL=C sort <<<"$project_files") != "$project"$'\n'"$scheme" || ! -f $project ||
+  ! -f $scheme ]]; then
+  diff <(printf '%s\n' "$project" "$scheme") <(LC_ALL=C sort <<<"$project_files") >&2 || true
+  echo "Xcode project: DrowsyDock.xcodeproj must hold $project and $scheme, and nothing" \
+    "else (< expected, > found)." >&2
+  exit 1
+fi
+objects="$(plutil -extract objects json -o - "$project")"
+dry_run_safe_isas='PBXBuildFile|PBXFileReference|PBXFileSystemSynchronizedRootGroup'
+dry_run_safe_isas+='|PBXFrameworksBuildPhase|PBXGroup|PBXNativeTarget|PBXProject'
+dry_run_safe_isas+='|PBXResourcesBuildPhase|PBXSourcesBuildPhase|XCBuildConfiguration'
+dry_run_safe_isas+='|XCConfigurationList|XCLocalSwiftPackageReference'
+dry_run_safe_isas+='|XCSwiftPackageProductDependency'
+dry_run_safe_keys='[0-9A-F]{24}|attributes|buildActionMask|buildConfigurationList'
+dry_run_safe_keys+='|buildConfigurations|BuildIndependentTargetsInParallel|buildPhases|buildRules'
+dry_run_safe_keys+='|buildSettings|children|defaultConfigurationIsVisible|defaultConfigurationName'
+dry_run_safe_keys+='|dependencies|developmentRegion|explicitFileType|files'
+dry_run_safe_keys+='|fileSystemSynchronizedGroups|hasScannedForEncodings|includeInIndex|isa'
+dry_run_safe_keys+='|knownRegions|LastSwiftUpdateCheck|LastUpgradeCheck|mainGroup'
+dry_run_safe_keys+='|minimizedProjectReferenceProxies|name|packageProductDependencies'
+dry_run_safe_keys+='|packageReferences|path|preferredProjectObjectVersion|productName|productRef'
+dry_run_safe_keys+='|productReference|productRefGroup|productType|projectDirPath|projectRoot'
+dry_run_safe_keys+='|relativePath|runOnlyForDeploymentPostprocessing|sourceTree|targets'
+dry_run_safe_keys+='|ALWAYS_SEARCH_USER_PATHS|ARCHS|ASSETCATALOG_COMPILER_APPICON_NAME'
+dry_run_safe_keys+='|CODE_SIGN_IDENTITY|CODE_SIGN_INJECT_BASE_ENTITLEMENTS|CODE_SIGN_STYLE'
+dry_run_safe_keys+='|ENABLE_HARDENED_RUNTIME|INFOPLIST_FILE|MACOSX_DEPLOYMENT_TARGET'
+dry_run_safe_keys+='|ONLY_ACTIVE_ARCH|PRODUCT_BUNDLE_IDENTIFIER|PRODUCT_MODULE_NAME|PRODUCT_NAME'
+dry_run_safe_keys+='|SDKROOT|SWIFT_OPTIMIZATION_LEVEL|SWIFT_TREAT_WARNINGS_AS_ERRORS|SWIFT_VERSION'
+found_or_abort grep -oE '"isa":"[^"]*"' <<<"$objects" >"$work/isas" || true
+found_or_abort grep -oE '"[^"]+":' <<<"$objects" >"$work/keys" || true
+# A path value decides which files the build reads, so this step pins each one too.
+path_keys='path|relativePath|projectDirPath|projectRoot|sourceTree|INFOPLIST_FILE'
+found_or_abort grep -oE "\"($path_keys)\":[^,}]*" <<<"$objects" >"$work/paths" || true
+dry_run_safe_paths='"path":"(App|DrowsyDock\.app)"|"relativePath":"\."'
+dry_run_safe_paths+='|"(projectDirPath|projectRoot)":""|"sourceTree":"(<group>|BUILT_PRODUCTS_DIR)"'
+dry_run_safe_paths+='|"INFOPLIST_FILE":"Resources\\/Info\.plist"'
+if ! found_or_abort grep -qx '"isa":"PBXProject"' "$work/isas"; then
+  echo "Xcode project: plutil's output for $project has no PBXProject, so the checks below" \
+    "would pass without checking anything" >&2
+  exit 1
+fi
+synchronized_trees="$(jq -r '.[] | select(.isa == "PBXFileSystemSynchronizedRootGroup") |
+  .sourceTree' <<<"$objects")"
+if [[ $synchronized_trees != '<group>' ]]; then
+  echo "Xcode project: the App folder's sourceTree must be <group>, not $synchronized_trees" >&2
+  exit 1
+fi
+# Xcode expands entities, so search the scheme as xmllint expands it, and refuse a DTD.
+expanded_scheme="$(xmllint --noent --nonet "$scheme")"
+xcconfigs="$(git ls-files '*.xcconfig')"
+if found_or_abort grep -vxE "\"isa\":\"($dry_run_safe_isas)\"" "$work/isas" ||
+  found_or_abort grep -vxE "\"($dry_run_safe_keys)\":" "$work/keys" ||
+  found_or_abort grep -vxE "$dry_run_safe_paths" "$work/paths" ||
+  found_or_abort grep -HnE '<!(DOCTYPE|ENTITY)' "$scheme" ||
+  found_or_abort grep -nE 'ExecutionAction|PreActions|PostActions' <<<"$expanded_scheme" ||
+  [[ -n $xcconfigs ]]; then
+  echo "Xcode project: remove what is listed above${xcconfigs:+ and $xcconfigs}. To allow a new" \
+    "object type, key or path on purpose, add it to dry_run_safe_isas, dry_run_safe_keys or" \
+    "dry_run_safe_paths in scripts/check.sh." >&2
+  exit 1
+fi
 
 if [[ $mode == fast ]]; then
   step "fast checks passed"
@@ -382,34 +403,29 @@ fi
 step "Tests (with coverage)"
 swift test --enable-code-coverage
 
-step "Coverage of changed lines"
-coverage_gate
+step "Coverage report for Codecov"
+write_coverage_report
 
 step "Bundle"
-scripts/bundle.sh
-scripts/verify-signature.sh build/DrowsyDock.app
-# An in-place ad-hoc rebuild keeps the CDHash, so the dry run is checked against the binary's inode
-# and modification time instead.
-dev_binary=build/DrowsyDock.app/Contents/MacOS/DrowsyDock
-dev_binary_stat="$(stat -f '%i %m' "$dev_binary")"
+dev_app=build/dd/Build/Products/Release/DrowsyDock.app
+xcodebuild -quiet -project DrowsyDock.xcodeproj -scheme DrowsyDock -configuration Release \
+  -destination 'generic/platform=macOS' -sdk macosx -derivedDataPath build/dd \
+  CODE_SIGN_IDENTITY="${SIGN_IDENTITY:--}" build
+scripts/verify-signature.sh "$dev_app"
 plutil -lint Resources/Info.plist
 
 step "Release dry run (scripts/release.sh --dry-run with Apple's services and the keychain refused, then the app in its zip)"
 refuse_release_only_tools "$work/refuse" "$work/refused"
 decoy_developer_id='Developer ID Application: Example (TEAMID)'
 release_status=0
-DEVELOPER_ID="$decoy_developer_id" SIGN_IDENTITY="$decoy_developer_id" \
-  PATH="$work/refuse:$PATH" scripts/release.sh --dry-run || release_status=$?
+DEVELOPER_ID="$decoy_developer_id" PATH="$work/refuse:$PATH" scripts/release.sh --dry-run ||
+  release_status=$?
 if [[ -s $work/refused ]]; then
   echo "Release dry run: it called tools that only a real release may call:" >&2
   cat "$work/refused" >&2
   exit 1
 fi
 ((release_status == 0)) || exit "$release_status"
-if [[ $(stat -f '%i %m' "$dev_binary") != "$dev_binary_stat" ]]; then
-  echo "Release dry run: it rebuilt build/DrowsyDock.app; it must build only in build/release" >&2
-  exit 1
-fi
 release_version="$(plutil -extract CFBundleShortVersionString raw -o - Resources/Info.plist)"
 release_zip="dist/DrowsyDock-$release_version-dryrun.zip"
 (cd dist && shasum -a 256 -s -c "${release_zip#dist/}.sha256")

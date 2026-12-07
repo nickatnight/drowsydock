@@ -248,8 +248,7 @@ public final class DockTracker {
     awaitedSettledRead = state.awaitsSettledRead
   }
 
-  // Package-wide so tests can see the line the live script reads for every overlay change.
-  package func present(_ presentation: OverlayPresentation) {
+  func present(_ presentation: OverlayPresentation) {
     appliedPresentation = presentation
     logger.debug(Self.overlayMessage(presentation))
     onPresentationChange(presentation)
@@ -277,17 +276,16 @@ public final class DockTracker {
 
 // MARK: - Log messages
 
-// scripts/qa-live.sh waits for these lines in the QA log (ADR 0020); QALogMessageTests checks its
-// patterns against them.
+// docs/manual-qa.md quotes these lines; DockTrackerLogTests pins them.
 extension DockTracker {
-  package static let dockRelaunched = "The Dock relaunched"
-  package static let listDestroyed = "The Dock list was destroyed"
+  static let dockRelaunched = "The Dock relaunched"
+  static let listDestroyed = "The Dock list was destroyed"
 
-  package static func observingListMessage(_ notifications: [String]) -> String {
+  static func observingListMessage(_ notifications: [String]) -> String {
     "Observing the Dock list for: \(notifications)"
   }
 
-  package static func overlayMessage(_ presentation: OverlayPresentation) -> String {
+  static func overlayMessage(_ presentation: OverlayPresentation) -> String {
     "Overlay: \(presentation)"
   }
 }
